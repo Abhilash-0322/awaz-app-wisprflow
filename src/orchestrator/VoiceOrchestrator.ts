@@ -537,11 +537,16 @@ export class VoiceOrchestrator {
     afterState: 'Idle' | 'Action'
   ): void {
     this.emit({ state: 'Speaking', lastSpokenResponse: text });
-    speakText(text, this.snapshot.language, () => {
-      if (this.snapshot.state === 'Speaking') {
-        this.emit({ state: afterState });
-      }
-    });
+    speakText(
+      text,
+      this.snapshot.language,
+      () => {
+        if (this.snapshot.state === 'Speaking') {
+          this.emit({ state: afterState });
+        }
+      },
+      this.wisprConfig.groqApiKey
+    );
   }
 }
 
