@@ -1,0 +1,553 @@
+import {
+  Bell,
+  Camera,
+  CheckCircle2,
+  Clock,
+  HeartPulse,
+  Mic,
+  PhoneCall,
+  Settings,
+  Volume2,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  FIRST_LAUNCH_GREETING,
+  orchestrator,
+} from './orchestrator/VoiceOrchestrator';
+import {
+  DEFAULT_PROFILE,
+  DEFAULT_WISPR_CONFIG,
+  deleteReminder,
+  getCaregiverLogs,
+  getReminders,
+  getUserProfile,
+  getWisprConfig,
+  saveUserProfile,
+  saveWisprConfig,
+} from './reminders/db';
+import {
+  registerServiceWorker,
+  requestNotificationPermission,
+} from './reminders/pushManager';
+import type {
+  CaregiverLog,
+  OrchestratorSnapshot,
+  ReminderItem,
+  SupportedLanguage,
+  UserProfile,
+  WisprConfig,
+} from './types';
+import { EmergencyCard } from './ui/EmergencyCard';
+import { MedicineResultCard } from './ui/MedicineResultCard';
+import { MicButton } from './ui/MicButton';
+import { RemindersScreen } from './ui/RemindersScreen';
+import { ScannerScreen } from './ui/ScannerScreen';
+import { SettingsDrawer } from './ui/SettingsDrawer';
+import { VoiceDemoBar } from './ui/VoiceDemoBar';
+
+const LANGUAGES: Array<{ code: SupportedLanguage; label: string }> = [
+  { code: 'hinglish', label: 'Hinglish' },
+  { code: 'hi-IN', label: 'हिन्दी' },
+  { code: 'en-IN', label: 'English' },
+  { code: 'bn-IN', label: 'বাংলা' },
+  { code: 'ta-IN', label: 'தமிழ்' },
+  { code: 'mr-IN', label: 'मराठी' },
+];
+
+export function App() {
+  const [snap, setSnap] = useState<OrchestratorSnapshot>(() =>
+    orchestrator.getSnapshot()
+  );
+  const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
+  const [wisprConfig, setWisprConfig] = useState<WisprConfig>(DEFAULT_WISPR_CONFIG);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [caregiverLogs, setCaregiverLogs] = useState<CaregiverLog[]>([]);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>(
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  );
+  const [greeted, setGreeted] = useState(false);
+
+  const refreshData = async () => {
+    const [rems, logs] = await Promise.all([getReminders(), getCaregiverLogs()]);
+    setReminders(rems);
+    setCaregiverLogs(logs);
+  };
+
+  useEffect(() => {
+    const unsub = orchestrator.subscribe(setSnap);
+    orchestrator.setOnRemindersUpdated(() => {
+      void refreshData();
+    });
+
+    void (async () => {
+      const [loadedProfile, loadedWispr] = await Promise.all([
+        getUserProfile(),
+        getWisprConfig(),
+      ]);
+      setProfile(loadedProfile);
+      setWisprConfig(loadedWispr);
+      orchestrator.setWisprConfig(loadedWispr);
+      orchestrator.setLanguage(loadedProfile.preferredLanguage);
+      await refreshData();
+      await registerServiceWorker();
+    })();
+
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'NOTIFICATION_ACTION') {
+        const { action, payload } = event.data as {
+          action: string;
+          payload?: { reminderId?: string; spokenText?: string };
+        };
+        if (action === 'taken' && payload?.reminderId) {
+          void getReminders().then((list) => {
+            const found = list.find((r) => r.id === payload.reminderId);
+            if (found) void orchestrator.markDoseTaken(found);
+          });
+        } else if (action === 'snooze' && payload?.reminderId) {
+          void getReminders().then((list) => {
+            const found = list.find((r) => r.id === payload.reminderId);
+            if (found) void orchestrator.snoozeDose(found);
+          });
+        } else if (payload?.spokenText) {
+          orchestrator.replayLastAudio();
+        }
+      }
+    };
+
+    navigator.serviceWorker?.addEventListener('message', onSwMessage);
+    return () => {
+      unsub();
+      navigator.serviceWorker?.removeEventListener('message', onSwMessage);
+    };
+  }, []);
+
+  const handleFirstInteractionGreeting = () => {
+    if (!greeted) {
+      setGreeted(true);
+      orchestrator.speakGreeting();
+    }
+  };
+
+  const handleMicPress = () => {
+    if (!greeted) setGreeted(true);
+    orchestrator.toggleMic();
+  };
+
+  const handleLanguageChange = (lang: SupportedLanguage) => {
+    orchestrator.setLanguage(lang);
+    const updated = { ...profile, preferredLanguage: lang };
+    setProfile(updated);
+    void saveUserProfile(updated);
+  };
+
+  const handleEnableNotifications = async () => {
+    const perm = await requestNotificationPermission();
+    setNotifPerm(perm);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#E7F0F2] flex justify-center">
+      <div className="flex min-h-screen w-full max-w-[440px] flex-col bg-[#F4F9FA] shadow-2xl">
+        {/* Apollo-inspired Clinical Header */}
+        <header className="sticky top-0 z-20 border-b border-[#CBE0E2] bg-white px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B6E75] text-white shadow-sm">
+                <HeartPulse className="h-6 w-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h1 className="text-lg font-extrabold tracking-tight text-[#0F2426]">
+                    Awaaz Health
+                  </h1>
+                  <span className="rounded-full bg-[#E6F4F5] px-2 py-0.5 text-[10px] font-bold text-[#0B6E75]">
+                    Wispr Flow
+                  </span>
+                </div>
+                <p className="text-[11px] font-semibold text-[#4A6B6E]">
+                  Voice-First Health Companion
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <a
+                href="tel:108"
+                aria-label="Emergency 108"
+                className="flex h-10 items-center gap-1 rounded-xl bg-[#FEE2E2] px-2.5 text-xs font-extrabold text-[#DC2626]"
+              >
+                <PhoneCall className="h-4 w-4" />
+                108
+              </a>
+              <button
+                type="button"
+                onClick={() =>
+                  orchestrator.navigateScreen(
+                    snap.screen === 'caregiver' ? 'home' : 'caregiver'
+                  )
+                }
+                aria-label="Caregiver Log and Settings"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#CBE0E2] bg-[#F4F9FA] text-[#0F2426]"
+              >
+                <Settings className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Language Switcher Strip */}
+          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
+            {LANGUAGES.map((l) => {
+              const active = snap.language === l.code;
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => handleLanguageChange(l.code)}
+                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
+                    active
+                      ? 'bg-[#0B6E75] text-white'
+                      : 'bg-[#EDF4F5] text-[#355558] hover:bg-[#DCEBEC]'
+                  }`}
+                >
+                  {l.label}
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* Main Content Area */}
+        <main className="flex-1 space-y-4 px-4 py-4 pb-24">
+          {/* First Launch Tap-to-Greet Banner */}
+          {!greeted && (
+            <button
+              type="button"
+              onClick={handleFirstInteractionGreeting}
+              className="flex w-full items-center justify-between rounded-2xl border-2 border-[#0B6E75] bg-[#E6F4F5] px-4 py-3 text-left shadow-sm"
+            >
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B6E75]">
+                  First Launch Greeting
+                </p>
+                <p className="text-sm font-bold text-[#0F2426]">
+                  Tap to hear Awaaz Health introduce itself
+                </p>
+              </div>
+              <Volume2 className="h-6 w-6 shrink-0 text-[#0B6E75]" />
+            </button>
+          )}
+
+          {/* Spoken Response Card */}
+          <div className="rounded-3xl border border-[#CBE0E2] bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
+                Awaaz Health Says
+              </span>
+              <button
+                type="button"
+                onClick={() => orchestrator.replayLastAudio()}
+                className="flex items-center gap-1 rounded-full bg-[#E6F4F5] px-2.5 py-1 text-xs font-bold text-[#0B6E75]"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                Replay
+              </button>
+            </div>
+            <p className="mt-1.5 text-lg font-bold leading-snug text-[#0F2426]">
+              {snap.lastSpokenResponse || FIRST_LAUNCH_GREETING}
+            </p>
+            {snap.lastUserTranscript && (
+              <p className="mt-2 border-t border-[#EDF4F5] pt-2 text-xs font-medium text-[#4A6B6E]">
+                You said: "{snap.lastUserTranscript}"
+              </p>
+            )}
+          </div>
+
+          {/* Central 120px Pulsing Mic Button */}
+          <div className="flex justify-center py-1">
+            <MicButton
+              state={snap.state}
+              noiseDb={snap.noiseFloorDb}
+              onClick={handleMicPress}
+            />
+          </div>
+
+          {/* Dynamic Voice-Triggered Screen States */}
+          {snap.screen === 'emergency' && (
+            <EmergencyCard
+              reason={snap.emergencyReason}
+              profile={profile}
+              onDismiss={() => orchestrator.navigateScreen('home')}
+            />
+          )}
+
+          {snap.screen === 'recovery' && snap.recoveryPrompt && (
+            <section className="rounded-3xl border-2 border-[#D97706] bg-[#FFFBEB] p-5 shadow-md">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#B45309]">
+                Speech Recovery Confirmation
+              </p>
+              <h2 className="mt-1 text-lg font-extrabold text-[#0F2426]">
+                {snap.recoveryPrompt.readbackPrompt}
+              </h2>
+              <div className="mt-4 flex flex-col gap-2.5">
+                {snap.recoveryPrompt.options.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => void orchestrator.handleRecoveryOption(opt.value)}
+                    className="min-h-[54px] w-full rounded-2xl border-2 border-[#0B6E75] bg-white px-4 py-3 text-base font-extrabold text-[#0B6E75] shadow-sm active:scale-[0.99]"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {snap.screen === 'triage' && snap.triageSession && (
+            <section className="rounded-3xl border border-[#CBE0E2] bg-white p-5 shadow-md">
+              <span className="rounded-full bg-[#E6F4F5] px-3 py-1 text-xs font-bold text-[#0B6E75]">
+                Guided Symptom Check ({snap.triageSession.questionsAsked}/
+                {snap.triageSession.maxQuestions})
+              </span>
+              <h2 className="mt-2 text-lg font-extrabold text-[#0F2426]">
+                {snap.triageSession.completed
+                  ? 'Simple Home-Care Guidance'
+                  : snap.triageSession.currentQuestion}
+              </h2>
+
+              {!snap.triageSession.completed ? (
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void orchestrator.processSimulatedSpeech('Haan, thoda hai')
+                    }
+                    className="min-h-[52px] rounded-2xl bg-[#0B6E75] px-4 py-3 text-base font-bold text-white"
+                  >
+                    Haan (Yes)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void orchestrator.processSimulatedSpeech('Nahi, aisa nahi hai')
+                    }
+                    className="min-h-[52px] rounded-2xl border-2 border-[#CBE0E2] bg-[#F4F9FA] px-4 py-3 text-base font-bold text-[#0F2426]"
+                  >
+                    Nahi (No)
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  <ul className="space-y-2 rounded-2xl bg-[#F4F9FA] p-3.5 text-sm font-semibold text-[#0F2426]">
+                    {snap.triageSession.guidance?.map((g, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                        <span>{g}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {snap.triageSession.offerCheckIn && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void orchestrator.processSimulatedSpeech(
+                          'Haan, kal ka check-in laga do'
+                        )
+                      }
+                      className="min-h-[52px] w-full rounded-2xl bg-[#0B6E75] px-4 py-3 text-base font-bold text-white"
+                    >
+                      Yes, Schedule Tomorrow Check-in
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {snap.screen === 'scanner' && (
+            <ScannerScreen
+              onScanComplete={(res) => orchestrator.handleMedicineScanResult(res)}
+              onClose={() => orchestrator.navigateScreen('home')}
+            />
+          )}
+
+          {snap.screen === 'medicine_result' && snap.lastMedicineScan && (
+            <MedicineResultCard
+              scan={snap.lastMedicineScan}
+              onReplayAudio={() => orchestrator.replayLastAudio()}
+              onSetReminder={() =>
+                void orchestrator.createReminderFromScan(snap.lastMedicineScan!)
+              }
+              onBack={() => orchestrator.navigateScreen('home')}
+            />
+          )}
+
+          {snap.screen === 'dose_alert' && snap.activeDoseAlert && (
+            <section className="rounded-3xl border-4 border-[#0B6E75] bg-white p-5 shadow-lg">
+              <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-extrabold text-[#92400E]">
+                Medicine Reminder Alert
+              </span>
+              <h2 className="mt-2 text-xl font-extrabold text-[#0F2426]">
+                {snap.activeDoseAlert.medicineName}
+              </h2>
+              <p className="text-sm font-semibold text-[#4A6B6E]">
+                {snap.activeDoseAlert.timeLabel} • {snap.activeDoseAlert.dosageNote}
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void orchestrator.markDoseTaken(snap.activeDoseAlert!)
+                  }
+                  className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-[#059669] px-4 py-3 text-base font-extrabold text-white"
+                >
+                  <CheckCircle2 className="h-5 w-5" />
+                  Le li (Taken)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void orchestrator.snoozeDose(snap.activeDoseAlert!)
+                  }
+                  className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl border-2 border-[#0B6E75] bg-[#E6F4F5] px-4 py-3 text-base font-extrabold text-[#0B6E75]"
+                >
+                  <Clock className="h-5 w-5" />
+                  10 min baad
+                </button>
+              </div>
+            </section>
+          )}
+
+          {snap.screen === 'reminders' && (
+            <RemindersScreen
+              reminders={reminders}
+              notifPermission={notifPerm}
+              onEnableNotifications={() => void handleEnableNotifications()}
+              onTriggerAlert={(item) => void orchestrator.triggerDoseAlert(item)}
+              onMarkTaken={(item) => void orchestrator.markDoseTaken(item)}
+              onSnooze={(item) => void orchestrator.snoozeDose(item)}
+              onSimulateMissed={(item) =>
+                void orchestrator.simulateMissedDoseNudge(item)
+              }
+              onDelete={(id) =>
+                void deleteReminder(id).then(() => refreshData())
+              }
+            />
+          )}
+
+          {snap.screen === 'caregiver' && (
+            <SettingsDrawer
+              profile={profile}
+              wisprConfig={wisprConfig}
+              caregiverLogs={caregiverLogs}
+              onSaveProfile={(p) => {
+                setProfile(p);
+                void saveUserProfile(p);
+              }}
+              onSaveWisprConfig={(w) => {
+                setWisprConfig(w);
+                orchestrator.setWisprConfig(w);
+                void saveWisprConfig(w);
+              }}
+              onClose={() => orchestrator.navigateScreen('home')}
+            />
+          )}
+
+          {/* Quick Home Action Cards when on Home screen */}
+          {snap.screen === 'home' && (
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  void orchestrator.processSimulatedSpeech('Scan my medicine')
+                }
+                className="flex min-h-[84px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
+              >
+                <Camera className="h-6 w-6 text-[#0B6E75]" />
+                <div>
+                  <p className="text-sm font-extrabold text-[#0F2426]">
+                    Scan Medicine
+                  </p>
+                  <p className="text-xs font-medium text-[#4A6B6E]">
+                    Read strip or Rx
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => orchestrator.navigateScreen('reminders')}
+                className="flex min-h-[84px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
+              >
+                <Bell className="h-6 w-6 text-[#D97706]" />
+                <div>
+                  <p className="text-sm font-extrabold text-[#0F2426]">
+                    Reminders ({reminders.length})
+                  </p>
+                  <p className="text-xs font-medium text-[#4A6B6E]">
+                    Doses & check-ins
+                  </p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {/* Wispr Flow Pipeline & Quick Voice Demos */}
+          <VoiceDemoBar
+            snapshot={snap}
+            onRunScenario={(text, opts) => {
+              if (!greeted) setGreeted(true);
+              void orchestrator.processSimulatedSpeech(text, opts);
+            }}
+          />
+
+          <p className="text-center text-[11px] font-medium text-[#4A6B6E]">
+            Guidance only — not a medical diagnosis or prescription.
+          </p>
+        </main>
+
+        {/* Bottom Navigation Bar */}
+        <nav className="fixed bottom-0 z-20 flex w-full max-w-[440px] border-t border-[#CBE0E2] bg-white px-4 py-2">
+          <button
+            type="button"
+            onClick={() => orchestrator.navigateScreen('home')}
+            className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-xs font-bold ${
+              snap.screen === 'home' ? 'text-[#0B6E75]' : 'text-[#4A6B6E]'
+            }`}
+          >
+            <Mic className="h-5 w-5" />
+            Voice Home
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void orchestrator.processSimulatedSpeech('Scan my medicine')
+            }
+            className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-xs font-bold ${
+              snap.screen === 'scanner' || snap.screen === 'medicine_result'
+                ? 'text-[#0B6E75]'
+                : 'text-[#4A6B6E]'
+            }`}
+          >
+            <Camera className="h-5 w-5" />
+            Scan Rx
+          </button>
+          <button
+            type="button"
+            onClick={() => orchestrator.navigateScreen('reminders')}
+            className={`flex flex-1 flex-col items-center gap-0.5 py-1 text-xs font-bold ${
+              snap.screen === 'reminders' || snap.screen === 'dose_alert'
+                ? 'text-[#0B6E75]'
+                : 'text-[#4A6B6E]'
+            }`}
+          >
+            <Bell className="h-5 w-5" />
+            Reminders
+          </button>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+export default App;

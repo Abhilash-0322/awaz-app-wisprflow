@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --apollo-teal: #0B6E75;
+    --apollo-teal-dark: #074E53;
+    --apollo-teal-light: #E6F4F5;
+    --apollo-amber: #D97706;
+    --apollo-red: #C81E1E;
+    --surface-bg: #F4F9FA;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #E7F0F2;
+    color: #0F2426;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@keyframes micPulseIdle {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(11, 110, 117, 0.35);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 18px rgba(11, 110, 117, 0);
+  }
+}
+
+@keyframes micPulseListening {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45), 0 0 0 12px rgba(220, 38, 38, 0.2);
+  }
+  70% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 22px rgba(220, 38, 38, 0), 0 0 0 36px rgba(220, 38, 38, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0);
+  }
+}
+
+@keyframes micPulseSpeaking {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.28);
+  }
+  50% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 18px rgba(16, 185, 129, 0.08);
+  }
+}
+
+.mic-pulse-idle {
+  animation: micPulseIdle 2.6s ease-in-out infinite;
+}
+
+.mic-pulse-listening {
+  animation: micPulseListening 1.25s ease-out infinite;
+}
+
+.mic-pulse-speaking {
+  animation: micPulseSpeaking 1.4s ease-in-out infinite;
+}
