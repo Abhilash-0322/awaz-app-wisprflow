@@ -545,7 +545,10 @@ export class VoiceOrchestrator {
           this.emit({ state: afterState });
         }
       },
-      this.wisprConfig.groqApiKey
+      this.wisprConfig.groqApiKey,
+      (ttsEngine, ttsNote) => {
+        this.emit({ ttsEngine, ttsNote });
+      }
     );
   }
 }

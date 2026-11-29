@@ -134,6 +134,10 @@ export async function synthesizeWithGroqTts(
   });
 
   if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    if (errText.includes('model_terms_required')) {
+      throw new Error('Groq Orpheus terms not accepted in Groq Console');
+    }
     throw new Error(`Groq TTS HTTP ${response.status}`);
   }
 
@@ -149,7 +153,8 @@ export function speakText(
   text: string,
   language: SupportedLanguage = 'hinglish',
   onEnd?: () => void,
-  groqApiKey?: string
+  groqApiKey?: string,
+  onEngineSelected?: (engine: 'groq-orpheus' | 'web-speech', note?: string) => void
 ): void {
   const safeText = enforceShortSpokenSentences(text);
   stopSpeaking();
@@ -159,6 +164,10 @@ export function speakText(
     ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
 
   if (!effectiveKey || hasNonLatinScript(safeText) || typeof Audio === 'undefined') {
+    onEngineSelected?.(
+      'web-speech',
+      !effectiveKey ? 'No Groq key' : 'Non-Latin regional script'
+    );
     speakWithWebSpeech(safeText, language, onEnd);
     return;
   }
@@ -169,6 +178,7 @@ export function speakText(
   void synthesizeWithGroqTts(safeText, effectiveKey, controller.signal)
     .then((blob) => {
       if (controller.signal.aborted) return;
+      onEngineSelected?.('groq-orpheus');
       const url = URL.createObjectURL(blob);
       activeAudioUrl = url;
       const audio = new Audio(url);
@@ -205,9 +215,11 @@ export function speakText(
         }
       });
     })
-    .catch((err) => {
+    .catch((err: unknown) => {
       if (controller.signal.aborted) return;
-      console.warn('Groq TTS fallback to Web Speech:', err);
+      const msg = err instanceof Error ? err.message : 'Groq TTS error';
+      console.warn('Groq TTS fallback to Web Speech:', msg);
+      onEngineSelected?.('web-speech', msg);
       speakWithWebSpeech(safeText, language, onEnd);
     });
 }
