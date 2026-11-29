@@ -161,7 +161,11 @@ export function App() {
                     Awaaz Health
                   </h1>
                   <span className="rounded-full bg-[#E6F4F5] px-2 py-0.5 text-[10px] font-bold text-[#0B6E75]">
-                    Wispr Flow
+                    {wisprConfig.apiKey.trim()
+                      ? 'Wispr Flow'
+                      : wisprConfig.groqApiKey.trim()
+                        ? 'Groq Whisper'
+                        : 'Web Speech'}
                   </span>
                 </div>
                 <p className="text-[11px] font-semibold text-[#4A6B6E]">
