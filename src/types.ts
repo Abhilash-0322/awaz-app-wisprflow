@@ -57,7 +57,7 @@ export interface VoiceCaptureResult {
   cleanedTranscript: string;
   normalizedTranscript: string;
   confidence: number;
-  source: 'wispr-rest' | 'wispr-ws' | 'web-speech' | 'manual-demo';
+  source: 'wispr-rest' | 'wispr-ws' | 'groq-whisper' | 'web-speech' | 'manual-demo';
   language: SupportedLanguage;
   noiseLevelDb: number;
   appliedCorrections: string[];
@@ -133,6 +133,7 @@ export interface WisprConfig {
   apiKey: string;
   endpoint: string;
   useWebSocket: boolean;
+  groqApiKey: string;
   llmApiKey: string;
   llmEndpoint: string;
   llmModel: string;
@@ -155,4 +156,6 @@ export interface OrchestratorSnapshot {
   lastMedicineScan: MedicineScanResult | null;
   activeDoseAlert: ReminderItem | null;
   emergencyReason: string | null;
+  navigationHint?: string;
+  llmActive?: boolean;
 }

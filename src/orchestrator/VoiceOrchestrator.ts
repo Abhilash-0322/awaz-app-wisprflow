@@ -9,17 +9,22 @@ import type {
 import {
   addCaregiverLog,
   DEFAULT_WISPR_CONFIG,
+  getReminders,
   saveReminder,
 } from '../reminders/db';
 import { triggerReminderNotification } from '../reminders/pushManager';
 import { speakText, stopSpeaking } from '../voice/tts';
 import { applyVoiceCorrection } from '../voice/voiceCorrection';
 import { startVoiceCapture, type LiveCaptureController } from '../voice/wisprClient';
+import { runGroqLlmConversation } from './groqLlm';
 import { routeIntent } from './intentRouter';
 import { SessionMemory } from './sessionMemory';
 
 export const FIRST_LAUNCH_GREETING =
   "Namaste! I am Awaaz Health. I share basic health guidance, not a doctor's diagnosis.";
+
+export const INTRO_FEATURE_GUIDE =
+  "Namaste! I am Awaaz Health. I share basic health guidance, not a doctor's diagnosis. You can tell me your symptoms, scan any medicine strip, or set daily pill reminders by voice.";
 
 type Listener = (snapshot: OrchestratorSnapshot) => void;
 
@@ -85,7 +90,11 @@ export class VoiceOrchestrator {
   }
 
   speakGreeting(): void {
-    this.transitionToSpeaking(FIRST_LAUNCH_GREETING, 'Idle');
+    this.emit({
+      navigationHint:
+        'Try saying: "Remind me for BP tablet at 8 AM", "Scan my medicine", or "Do din se khaansi hai".',
+    });
+    this.transitionToSpeaking(INTRO_FEATURE_GUIDE, 'Idle');
   }
 
   replayLastAudio(): void {
@@ -234,12 +243,49 @@ export class VoiceOrchestrator {
     detectedLang: SupportedLanguage
   ): Promise<void> {
     this.memory.addTurn('user', cleanedText);
-    const decision = routeIntent(
+
+    const activeLang = detectedLang || this.snapshot.language;
+    const effectiveLlmKey =
+      this.wisprConfig.llmApiKey.trim() ||
+      this.wisprConfig.groqApiKey.trim() ||
+      ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
+
+    let decision = routeIntent(
       cleanedText,
       normalizedText,
-      detectedLang || this.snapshot.language,
+      activeLang,
       this.memory
     );
+    let navigationHint: string | undefined;
+    let llmActive = false;
+
+    // Use Groq LLM (openai/gpt-oss-120b) for natural conversation & smart navigation
+    // when not inside a strict multi-turn triage or dose-response confirmation
+    if (
+      effectiveLlmKey &&
+      !this.memory.triage?.active &&
+      !this.memory.awaitingCheckInConfirm &&
+      !this.memory.awaitingScanReminderConfirm
+    ) {
+      const reminders = await getReminders();
+      const llmRes = await runGroqLlmConversation({
+        rawText: cleanedText,
+        normalizedText,
+        language: activeLang,
+        currentScreen: this.snapshot.screen,
+        reminders,
+        memory: this.memory,
+        apiKey: effectiveLlmKey,
+        model: this.wisprConfig.llmModel,
+      });
+
+      if (llmRes) {
+        decision = llmRes.decision;
+        navigationHint = llmRes.navigationHint;
+        llmActive = llmRes.usedLlm;
+      }
+    }
+
     this.memory.addTurn('assistant', decision.spokenResponse);
 
     let nextScreen: ScreenMode = this.snapshot.screen;
@@ -247,12 +293,26 @@ export class VoiceOrchestrator {
     switch (decision.action) {
       case 'OPEN_EMERGENCY':
         nextScreen = 'emergency';
+        navigationHint =
+          navigationHint || 'Tap Call 108 Ambulance or your saved doctor.';
         break;
       case 'OPEN_SCANNER':
         nextScreen = 'scanner';
+        navigationHint =
+          navigationHint || 'Hold the medicine strip steady and tap Capture Strip.';
         break;
       case 'OPEN_REMINDERS':
         nextScreen = 'reminders';
+        navigationHint =
+          navigationHint || 'Tap Le li (Taken) or Test Push Alert on any reminder.';
+        break;
+      case 'OPEN_CAREGIVER':
+        nextScreen = 'caregiver';
+        navigationHint =
+          navigationHint || 'View caregiver adherence logs or update contacts.';
+        break;
+      case 'OPEN_HOME':
+        nextScreen = 'home';
         break;
       case 'CREATE_REMINDER':
         if (decision.reminderDraft) {
@@ -314,6 +374,8 @@ export class VoiceOrchestrator {
       triageSession: this.memory.triage ? { ...this.memory.triage } : null,
       emergencyReason: decision.emergencyReason || null,
       lastSpokenResponse: decision.spokenResponse,
+      navigationHint,
+      llmActive,
     });
 
     this.transitionToSpeaking(

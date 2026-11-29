@@ -138,14 +138,14 @@ export function SettingsDrawer({
         </div>
       </div>
 
-      {/* Wispr Flow API Configuration */}
+      {/* Wispr Flow & Groq Whisper API Configuration */}
       <div className="space-y-2.5 border-t border-[#E2EEF0] pt-3">
         <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0F2426]">
           <KeyRound className="h-4 w-4 text-[#0B6E75]" />
-          Wispr Flow Voice API
+          Voice STT Waterfall (Wispr Flow → Groq Whisper → Web Speech)
         </h3>
         <p className="text-xs text-[#4A6B6E]">
-          Optional: Add your Wispr Flow API key for direct cloud Canto STT. Without a key, Awaaz Health uses Web Speech + local Wispr-style Voice Correction.
+          Tier 1: Wispr Flow API key. Tier 2: Groq Whisper (whisper-large-v3-turbo) if Wispr is unavailable. Tier 3: Browser Web Speech API fallback.
         </p>
         <input
           type="password"
@@ -153,7 +153,16 @@ export function SettingsDrawer({
           onChange={(e) =>
             setDraftWispr({ ...draftWispr, apiKey: e.target.value })
           }
-          placeholder="Wispr Flow API Key (Bearer token)"
+          placeholder="Tier 1: Wispr Flow API Key (Bearer token)"
+          className="w-full rounded-xl border border-[#CBE0E2] px-3 py-2 text-sm"
+        />
+        <input
+          type="password"
+          value={draftWispr.groqApiKey}
+          onChange={(e) =>
+            setDraftWispr({ ...draftWispr, groqApiKey: e.target.value })
+          }
+          placeholder="Tier 2: Groq Whisper API Key (gsk_...)"
           className="w-full rounded-xl border border-[#CBE0E2] px-3 py-2 text-sm"
         />
         <input
