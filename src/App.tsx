@@ -276,6 +276,24 @@ export function App() {
                 You said: "{snap.lastUserTranscript}"
               </p>
             )}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#EDF4F5] pt-2 text-[10px] font-bold">
+              <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
+                STT: {snap.lastSource}
+              </span>
+              <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
+                LLM: {snap.llmActive ? 'gpt-oss-120b' : 'local'}
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 ${
+                  snap.ttsEngine === 'groq-orpheus'
+                    ? 'bg-[#D1FAE5] text-[#065F46]'
+                    : 'bg-[#FEF3C7] text-[#92400E]'
+                }`}
+              >
+                TTS: {snap.ttsEngine || 'web-speech'}
+                {snap.ttsNote ? ` (${snap.ttsNote})` : ''}
+              </span>
+            </div>
           </div>
 
           {/* Central 120px Pulsing Mic Button */}

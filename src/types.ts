@@ -158,4 +158,6 @@ export interface OrchestratorSnapshot {
   emergencyReason: string | null;
   navigationHint?: string;
   llmActive?: boolean;
+  ttsEngine?: 'groq-orpheus' | 'web-speech';
+  ttsNote?: string;
 }
