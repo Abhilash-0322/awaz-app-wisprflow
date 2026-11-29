@@ -1,5 +1,5 @@
-const CACHE_NAME = 'awaaz-health-v1';
-const APP_SHELL = ['/', '/index.html', '/manifest.json'];
+const CACHE_NAME = 'awaaz-health-v3';
+const APP_SHELL = ['/manifest.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -17,11 +17,30 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+
+  // Network-first for page navigations so new deployments never serve stale index.html
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          return res;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Never fall back to index.html for JS/CSS/asset requests (prevents MIME type errors)
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/assets/') || /\.(js|css|wasm|json|svg|png)$/i.test(url.pathname)) {
+    event.respondWith(fetch(event.request));
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).catch(() => caches.match('/index.html'));
-    })
+    caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
 

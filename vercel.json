@@ -18,6 +18,9 @@
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/((?!assets/|icons/|sw\\.js|manifest\\.json).*)",
+      "destination": "/index.html"
+    }
   ]
 }
