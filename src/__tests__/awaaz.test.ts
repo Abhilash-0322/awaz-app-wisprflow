@@ -5,6 +5,7 @@ import { enforceShortSpokenSentences } from '../voice/tts';
 import { routeIntent } from '../orchestrator/intentRouter';
 import { SessionMemory } from '../orchestrator/sessionMemory';
 import { parseMedicineFromOcrText } from '../vision/medicineOcr';
+import { pickBestWebSpeechAlternative } from '../voice/wisprClient';
 
 describe('Awaaz Health Core Flows & Guardrails', () => {
   it('resolves mid-sentence self-corrections and normalizes Hinglish phrases', () => {
@@ -75,5 +76,13 @@ describe('Awaaz Health Core Flows & Guardrails', () => {
     expect(enforceShortSpokenSentences(long)).toBe(
       'Sentence one. Sentence two. Sentence three.'
     );
+  });
+
+  it('reranks Web Speech alternatives toward Indian medical terms', () => {
+    const best = pickBestWebSpeechAlternative([
+      { transcript: 'DP ki goli', confidence: 0.9 },
+      { transcript: 'BP ki goli', confidence: 0.87 },
+    ]);
+    expect(best.transcript).toBe('BP ki goli');
   });
 });

@@ -14,7 +14,9 @@ export interface RouteDecision {
     | 'MARK_TAKEN'
     | 'SNOOZE_REMINDER'
     | 'SCHEDULE_CHECKIN'
-    | 'OPEN_REMINDERS';
+    | 'OPEN_REMINDERS'
+    | 'OPEN_CAREGIVER'
+    | 'OPEN_HOME';
   emergencyReason?: string;
   reminderDraft?: {
     medicineName: string;
@@ -301,7 +303,21 @@ export function routeIntent(
     };
   }
 
-  // 10. General greeting / help
+  // 10. App intro / features help or General greeting
+  if (
+    /\b(what can you do|features|help|intro|kya kar sakte|kaise use|guide)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      intent: 'GENERAL',
+      spokenResponse: applyMedicalGuardrails(
+        'Welcome to Awaaz Health! You can tell me your symptoms, scan any medicine strip, or set daily pill reminders by voice. Say "Scan my medicine" or "Remind me at 8 AM" to try.'
+      ),
+      action: 'NONE',
+    };
+  }
+
   return {
     intent: 'GENERAL',
     spokenResponse: applyMedicalGuardrails(

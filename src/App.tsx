@@ -161,7 +161,11 @@ export function App() {
                     Awaaz Health
                   </h1>
                   <span className="rounded-full bg-[#E6F4F5] px-2 py-0.5 text-[10px] font-bold text-[#0B6E75]">
-                    Wispr Flow
+                    {wisprConfig.apiKey.trim()
+                      ? 'Wispr Flow'
+                      : wisprConfig.groqApiKey.trim()
+                        ? 'Groq Whisper'
+                        : 'Web Speech'}
                   </span>
                 </div>
                 <p className="text-[11px] font-semibold text-[#4A6B6E]">
@@ -240,9 +244,16 @@ export function App() {
           {/* Spoken Response Card */}
           <div className="rounded-3xl border border-[#CBE0E2] bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
-                Awaaz Health Says
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
+                  Awaaz Health Says
+                </span>
+                {snap.llmActive && (
+                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                    GPT-OSS-120B
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => orchestrator.replayLastAudio()}
@@ -255,6 +266,11 @@ export function App() {
             <p className="mt-1.5 text-lg font-bold leading-snug text-[#0F2426]">
               {snap.lastSpokenResponse || FIRST_LAUNCH_GREETING}
             </p>
+            {snap.navigationHint && (
+              <p className="mt-2 rounded-xl bg-[#E6F4F5] px-3 py-1.5 text-xs font-bold text-[#0B6E75]">
+                Next: {snap.navigationHint}
+              </p>
+            )}
             {snap.lastUserTranscript && (
               <p className="mt-2 border-t border-[#EDF4F5] pt-2 text-xs font-medium text-[#4A6B6E]">
                 You said: "{snap.lastUserTranscript}"

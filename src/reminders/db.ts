@@ -24,9 +24,10 @@ export const DEFAULT_WISPR_CONFIG: WisprConfig = {
   apiKey: '',
   endpoint: 'https://platform-api.wisprflow.ai/api/v1/dash/api',
   useWebSocket: false,
+  groqApiKey: (import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '',
   llmApiKey: '',
-  llmEndpoint: '',
-  llmModel: '',
+  llmEndpoint: 'https://api.groq.com/openai/v1/chat/completions',
+  llmModel: 'openai/gpt-oss-120b',
 };
 
 const SEED_REMINDERS: ReminderItem[] = [
@@ -172,12 +173,17 @@ export async function saveUserProfile(profile: UserProfile): Promise<void> {
 
 export async function getWisprConfig(): Promise<WisprConfig> {
   try {
-    const row = await withStore<{ key: string; value: WisprConfig } | undefined>(
+    const row = await withStore<{ key: string; value: Partial<WisprConfig> } | undefined>(
       STORES.META,
       'readonly',
       (s) => s.get('wispr_config')
     );
-    return row?.value || DEFAULT_WISPR_CONFIG;
+    const saved = row?.value;
+    return {
+      ...DEFAULT_WISPR_CONFIG,
+      ...saved,
+      groqApiKey: saved?.groqApiKey || DEFAULT_WISPR_CONFIG.groqApiKey,
+    };
   } catch {
     return DEFAULT_WISPR_CONFIG;
   }

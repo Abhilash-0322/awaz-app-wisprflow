@@ -18,6 +18,11 @@ const SCENARIOS: Array<{
   noiseDb?: number;
 }> = [
   {
+    label: 'What can you do in this app?',
+    tag: 'Intro Guide',
+    text: 'Namaste, what can you do in this app?',
+  },
+  {
     label: 'Chest heaviness + saans phool rahi',
     tag: 'Red Flag',
     text: 'Kal raat se chest mein heavy lag raha hai aur saans phool rahi hai',
