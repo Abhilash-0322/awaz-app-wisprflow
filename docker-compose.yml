@@ -1,0 +1,32 @@
+services:
+  awaaz-health-web:
+    image: node:22-alpine
+    container_name: awaaz-health-web
+    working_dir: /app
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - awaaz_node_modules:/app/node_modules
+    environment:
+      - VITE_GROQ_API_KEY=${VITE_GROQ_API_KEY:-}
+    env_file:
+      - path: .env.local
+        required: false
+    command: >
+      sh -c '
+      npm install &&
+      if [ -z "$$VITE_GROQ_API_KEY" ]; then
+        echo "==================================================================";
+        echo "REMINDER: VITE_GROQ_API_KEY is not set!";
+        echo "Please configure your env variables in .env.local (see .env.example)";
+        echo "or export VITE_GROQ_API_KEY before running docker compose up.";
+        echo "==================================================================";
+      else
+        echo "ENV OK: VITE_GROQ_API_KEY is configured.";
+      fi &&
+      npm run dev -- --host 0.0.0.0 --port 5173
+      '
+
+volumes:
+  awaaz_node_modules:
