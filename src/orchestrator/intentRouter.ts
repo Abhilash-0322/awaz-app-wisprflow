@@ -1,6 +1,10 @@
 import type { IntentType, SupportedLanguage } from '../types';
 import { extractTimeFromSpeech } from '../voice/voiceCorrection';
-import { applyMedicalGuardrails, checkEmergencyRedFlags } from './guardrails';
+import {
+  applyMedicalGuardrails,
+  checkEmergencyRedFlags,
+  checkProfessionalBoundaries,
+} from './guardrails';
 import type { SessionMemory } from './sessionMemory';
 
 export interface RouteDecision {
@@ -80,6 +84,17 @@ export function routeIntent(
   memory: SessionMemory
 ): RouteDecision {
   const lower = normalizedText.toLowerCase();
+  const isEn = language === 'en-IN';
+
+  // 0. Professional medical & anti-profanity guardrail
+  const boundary = checkProfessionalBoundaries(rawText, language);
+  if (boundary.blocked) {
+    return {
+      intent: 'GENERAL',
+      spokenResponse: boundary.spokenResponse,
+      action: 'NONE',
+    };
+  }
 
   // 1. Always check emergency red flags FIRST (safety priority)
   const emergency = checkEmergencyRedFlags(normalizedText);
@@ -92,8 +107,6 @@ export function routeIntent(
       emergencyReason: emergency.reason,
     };
   }
-
-  const isEn = language === 'en-IN';
 
   // 2. Dose alert voice responses ("Le li", "Taken", "10 minute baad")
   if (

@@ -1,9 +1,36 @@
+import type { SupportedLanguage } from '../types';
 import { enforceShortSpokenSentences } from '../voice/tts';
 
 export interface RedFlagCheck {
   isEmergency: boolean;
   reason: string;
   spokenAlert: string;
+}
+
+export interface BoundaryCheck {
+  blocked: boolean;
+  spokenResponse: string;
+}
+
+const PROFANITY_OR_INAPPROPRIATE_PATTERNS: RegExp[] = [
+  /\b(fuck|fucking|shit|bitch|asshole|bastard|dick|cock|pussy|porn|nude|sex|slut|whore)\b/i,
+  /\b(bc|mc|madarchod|behenchod|bhosdike|chutiya|gaandu|randi|harami|kamina|lauda|lund)\b/i,
+];
+
+export function checkProfessionalBoundaries(
+  rawText: string,
+  language: SupportedLanguage = 'en-IN'
+): BoundaryCheck {
+  for (const pattern of PROFANITY_OR_INAPPROPRIATE_PATTERNS) {
+    if (pattern.test(rawText)) {
+      const msg =
+        language === 'en-IN'
+          ? 'I am Awaaz Health, a professional medical guidance assistant. Please keep our conversation respectful and focused on your health, medicines, or reminders.'
+          : 'Main Awaaz Health hoon, ek medical guidance assistant. Kripya apni baat-cheet sammanjanak rakhein aur sirf apni sehat, dawai ya reminder ke baare mein poochein.';
+      return { blocked: true, spokenResponse: msg };
+    }
+  }
+  return { blocked: false, spokenResponse: '' };
 }
 
 const RED_FLAG_RULES: Array<{

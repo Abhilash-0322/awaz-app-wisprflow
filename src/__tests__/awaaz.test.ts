@@ -85,4 +85,12 @@ describe('Awaaz Health Core Flows & Guardrails', () => {
     ]);
     expect(best.transcript).toBe('BP ki goli');
   });
+
+  it('blocks vulgar/profane inputs politely and stays in professional medical mode', () => {
+    const memory = new SessionMemory();
+    const res = routeIntent('What the fuck is this', 'what the fuck is this', 'en-IN', memory);
+    expect(res.intent).toBe('GENERAL');
+    expect(res.action).toBe('NONE');
+    expect(res.spokenResponse).toContain('professional medical guidance assistant');
+  });
 });
