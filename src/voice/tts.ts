@@ -2,16 +2,10 @@ import type { SupportedLanguage } from '../types';
 
 export const GEMINI_LIVE_MODEL = 'models/gemini-3.8-live';
 export const GEMINI_LIVE_VOICE = 'Zephyr';
-export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
-export const GEMINI_TTS_VOICE = 'Kira';
 export const GROQ_TTS_MODEL = 'canopylabs/orpheus-v1-english';
 export const GROQ_TTS_VOICE = 'autumn';
 
-export type TtsEngineType =
-  | 'gemini-live-tts'
-  | 'gemini-tts'
-  | 'groq-orpheus'
-  | 'web-speech';
+export type TtsEngineType = 'gemini-live-tts' | 'groq-orpheus' | 'web-speech';
 
 let activeAudio: HTMLAudioElement | null = null;
 let activeAudioUrl: string | null = null;
@@ -137,11 +131,6 @@ function base64ToUint8Array(base64: string): Uint8Array {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
-}
-
-function base64ToBlob(base64: string, mimeType: string): Blob {
-  const bytes = base64ToUint8Array(base64);
-  return new Blob([bytes.buffer as ArrayBuffer], { type: mimeType || 'audio/wav' });
 }
 
 function pcmChunksToWavBlob(
@@ -347,70 +336,6 @@ export function synthesizeWithGeminiLiveTts(
   });
 }
 
-export async function synthesizeWithGeminiTts(
-  text: string,
-  geminiApiKey: string,
-  signal?: AbortSignal
-): Promise<Blob> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(
-    geminiApiKey.trim()
-  )}`;
-
-  const response = await fetch(url, {
-    method: 'POST',
-    signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text,
-              speechMetadata: {
-                style:
-                  'Warm, calm, reassuring healthcare companion voice with clear, gentle pacing.',
-              },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.9,
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: {
-              voiceName: GEMINI_TTS_VOICE,
-            },
-          },
-        },
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Gemini TTS HTTP ${response.status}`);
-  }
-
-  const data = (await response.json()) as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{
-          inlineData?: { data?: string; mimeType?: string };
-        }>;
-      };
-    }>;
-  };
-
-  const inline = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-  if (!inline?.data) {
-    throw new Error('Gemini TTS returned no audio data');
-  }
-
-  return base64ToBlob(inline.data, inline.mimeType || 'audio/wav');
-}
-
 export async function synthesizeWithGroqTts(
   text: string,
   groqApiKey: string,
@@ -486,11 +411,10 @@ function playAudioBlob(
 }
 
 /**
- * 4-Tier TTS Waterfall:
+ * 3-Tier TTS Waterfall:
  * 1. Gemini Live TTS (models/gemini-3.8-live, voice Zephyr) — high-quota streaming WebSocket
- * 2. Gemini Flash Lite TTS (gemini-3.8-flash-lite-tts, voice Kira) — REST fallback
- * 3. Groq Neural TTS (canopylabs/orpheus-v1-english, voice autumn) — Latin text fallback
- * 4. Browser Web Speech Synthesis — guaranteed offline fallback
+ * 2. Groq Neural TTS (canopylabs/orpheus-v1-english, voice autumn) — Latin text fallback
+ * 3. Browser Web Speech Synthesis — guaranteed offline fallback
  */
 export function speakText(
   text: string,
@@ -519,7 +443,7 @@ export function speakText(
   const controller = new AbortController();
   activeAbort = controller;
 
-  const tryTier3Or4 = (prevReason?: string) => {
+  const tryTier2Or3 = (prevReason?: string) => {
     if (controller.signal.aborted) return;
 
     if (effectiveGroqKey && !hasNonLatinScript(safeText)) {
@@ -554,24 +478,11 @@ export function speakText(
         if (controller.signal.aborted) return;
         const liveMsg =
           liveErr instanceof Error ? liveErr.message : 'Gemini Live error';
-        console.warn('Gemini Live TTS fallback to Flash Lite TTS:', liveMsg);
-
-        void synthesizeWithGeminiTts(safeText, effectiveGeminiKey, controller.signal)
-          .then((blob) => {
-            if (controller.signal.aborted) return;
-            onEngineSelected?.('gemini-tts', liveMsg);
-            playAudioBlob(blob, safeText, language, onEnd);
-          })
-          .catch((restErr: unknown) => {
-            if (controller.signal.aborted) return;
-            const restMsg =
-              restErr instanceof Error ? restErr.message : 'Gemini TTS error';
-            console.warn('Gemini REST TTS fallback to Groq/Web Speech:', restMsg);
-            tryTier3Or4(restMsg);
-          });
+        console.warn('Gemini Live TTS fallback to Groq/Web Speech:', liveMsg);
+        tryTier2Or3(liveMsg);
       });
     return;
   }
 
-  tryTier3Or4('No Gemini key');
+  tryTier2Or3('No Gemini key');
 }
