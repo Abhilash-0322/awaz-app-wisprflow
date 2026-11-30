@@ -1,7 +1,11 @@
 import type { SupportedLanguage } from '../types';
 
+export const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+export const GEMINI_TTS_VOICE = 'Kira';
 export const GROQ_TTS_MODEL = 'canopylabs/orpheus-v1-english';
 export const GROQ_TTS_VOICE = 'autumn';
+
+export type TtsEngineType = 'gemini-tts' | 'groq-orpheus' | 'web-speech';
 
 let activeAudio: HTMLAudioElement | null = null;
 let activeAudioUrl: string | null = null;
@@ -29,9 +33,9 @@ function pickVoiceForLanguage(
   lang: SupportedLanguage
 ): SpeechSynthesisVoice | undefined {
   const targetLangs: Record<SupportedLanguage, string[]> = {
+    'en-IN': ['en-IN', 'en-GB', 'en-US'],
     hinglish: ['hi-IN', 'en-IN', 'en-GB', 'en-US'],
     'hi-IN': ['hi-IN', 'en-IN'],
-    'en-IN': ['en-IN', 'en-GB', 'en-US'],
     'bn-IN': ['bn-IN', 'bn-BD', 'hi-IN', 'en-IN'],
     'ta-IN': ['ta-IN', 'en-IN'],
     'mr-IN': ['mr-IN', 'hi-IN', 'en-IN'],
@@ -108,9 +112,81 @@ function speakWithWebSpeech(
 
   window.speechSynthesis.speak(utterance);
 
-  // Fallback timer in case browser speechSynthesis stalls without firing onend
   const approxMs = Math.min(12000, Math.max(2200, safeText.length * 75));
   window.setTimeout(finishOnce, approxMs);
+}
+
+function base64ToBlob(base64: string, mimeType: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType || 'audio/wav' });
+}
+
+export async function synthesizeWithGeminiTts(
+  text: string,
+  geminiApiKey: string,
+  signal?: AbortSignal
+): Promise<Blob> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TTS_MODEL}:generateContent?key=${encodeURIComponent(
+    geminiApiKey.trim()
+  )}`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text,
+              speechMetadata: {
+                style:
+                  'Warm, calm, reassuring healthcare companion voice with clear, gentle pacing.',
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.9,
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName: GEMINI_TTS_VOICE,
+            },
+          },
+        },
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Gemini TTS HTTP ${response.status}`);
+  }
+
+  const data = (await response.json()) as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{
+          inlineData?: { data?: string; mimeType?: string };
+        }>;
+      };
+    }>;
+  };
+
+  const inline = data.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+  if (!inline?.data) {
+    throw new Error('Gemini TTS returned no audio data');
+  }
+
+  return base64ToBlob(inline.data, inline.mimeType || 'audio/wav');
 }
 
 export async function synthesizeWithGroqTts(
@@ -144,30 +220,75 @@ export async function synthesizeWithGroqTts(
   return await response.blob();
 }
 
+function playAudioBlob(
+  blob: Blob,
+  safeText: string,
+  language: SupportedLanguage,
+  onEnd?: () => void
+): void {
+  const url = URL.createObjectURL(blob);
+  activeAudioUrl = url;
+  const audio = new Audio(url);
+  activeAudio = audio;
+  audio.playbackRate = 0.96;
+
+  let finished = false;
+  const finishOnce = () => {
+    if (!finished) {
+      finished = true;
+      if (activeAudioUrl === url) {
+        URL.revokeObjectURL(url);
+        activeAudioUrl = null;
+      }
+      if (activeAudio === audio) {
+        activeAudio = null;
+      }
+      onEnd?.();
+    }
+  };
+
+  audio.onended = finishOnce;
+  audio.onerror = () => {
+    if (!finished) {
+      finished = true;
+      speakWithWebSpeech(safeText, language, onEnd);
+    }
+  };
+
+  audio.play().catch(() => {
+    if (!finished) {
+      finished = true;
+      speakWithWebSpeech(safeText, language, onEnd);
+    }
+  });
+}
+
 /**
- * 2-Tier TTS Waterfall:
- * 1. Groq Neural TTS (canopylabs/orpheus-v1-english) when groqApiKey is available & text is Latin/Hinglish
- * 2. Browser Web Speech Synthesis fallback (zero failure, supports all regional scripts)
+ * 3-Tier TTS Waterfall:
+ * 1. Google Gemini TTS (gemini-3.8-flash-lite-tts, voice Kira) — primary neural TTS
+ * 2. Groq Neural TTS (canopylabs/orpheus-v1-english, voice autumn) — secondary fallback for Latin text
+ * 3. Browser Web Speech Synthesis — guaranteed offline/fallback TTS
  */
 export function speakText(
   text: string,
-  language: SupportedLanguage = 'hinglish',
+  language: SupportedLanguage = 'en-IN',
   onEnd?: () => void,
   groqApiKey?: string,
-  onEngineSelected?: (engine: 'groq-orpheus' | 'web-speech', note?: string) => void
+  onEngineSelected?: (engine: TtsEngineType, note?: string) => void,
+  geminiApiKey?: string
 ): void {
   const safeText = enforceShortSpokenSentences(text);
   stopSpeaking();
 
-  const effectiveKey =
+  const effectiveGeminiKey =
+    (geminiApiKey ?? '').trim() ||
+    ((import.meta.env.VITE_GEMINI_API_KEY as string | undefined) || '').trim();
+  const effectiveGroqKey =
     (groqApiKey ?? '').trim() ||
     ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
 
-  if (!effectiveKey || hasNonLatinScript(safeText) || typeof Audio === 'undefined') {
-    onEngineSelected?.(
-      'web-speech',
-      !effectiveKey ? 'No Groq key' : 'Non-Latin regional script'
-    );
+  if (typeof Audio === 'undefined') {
+    onEngineSelected?.('web-speech', 'Audio API unavailable');
     speakWithWebSpeech(safeText, language, onEnd);
     return;
   }
@@ -175,51 +296,45 @@ export function speakText(
   const controller = new AbortController();
   activeAbort = controller;
 
-  void synthesizeWithGroqTts(safeText, effectiveKey, controller.signal)
-    .then((blob) => {
-      if (controller.signal.aborted) return;
-      onEngineSelected?.('groq-orpheus');
-      const url = URL.createObjectURL(blob);
-      activeAudioUrl = url;
-      const audio = new Audio(url);
-      activeAudio = audio;
-      audio.playbackRate = 0.96;
+  const tryTier2Or3 = (tier1Reason?: string) => {
+    if (controller.signal.aborted) return;
 
-      let finished = false;
-      const finishOnce = () => {
-        if (!finished) {
-          finished = true;
-          if (activeAudioUrl === url) {
-            URL.revokeObjectURL(url);
-            activeAudioUrl = null;
-          }
-          if (activeAudio === audio) {
-            activeAudio = null;
-          }
-          onEnd?.();
-        }
-      };
-
-      audio.onended = finishOnce;
-      audio.onerror = () => {
-        if (!finished) {
-          finished = true;
+    if (effectiveGroqKey && !hasNonLatinScript(safeText)) {
+      void synthesizeWithGroqTts(safeText, effectiveGroqKey, controller.signal)
+        .then((blob) => {
+          if (controller.signal.aborted) return;
+          onEngineSelected?.('groq-orpheus', tier1Reason);
+          playAudioBlob(blob, safeText, language, onEnd);
+        })
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          const msg = err instanceof Error ? err.message : 'Groq TTS error';
+          console.warn('Groq TTS fallback to Web Speech:', msg);
+          onEngineSelected?.('web-speech', msg);
           speakWithWebSpeech(safeText, language, onEnd);
-        }
-      };
+        });
+      return;
+    }
 
-      audio.play().catch(() => {
-        if (!finished) {
-          finished = true;
-          speakWithWebSpeech(safeText, language, onEnd);
-        }
+    onEngineSelected?.('web-speech', tier1Reason || 'No cloud TTS key');
+    speakWithWebSpeech(safeText, language, onEnd);
+  };
+
+  if (effectiveGeminiKey) {
+    void synthesizeWithGeminiTts(safeText, effectiveGeminiKey, controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        onEngineSelected?.('gemini-tts');
+        playAudioBlob(blob, safeText, language, onEnd);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        const msg = err instanceof Error ? err.message : 'Gemini TTS error';
+        console.warn('Gemini TTS fallback to Groq/Web Speech:', msg);
+        tryTier2Or3(msg);
       });
-    })
-    .catch((err: unknown) => {
-      if (controller.signal.aborted) return;
-      const msg = err instanceof Error ? err.message : 'Groq TTS error';
-      console.warn('Groq TTS fallback to Web Speech:', msg);
-      onEngineSelected?.('web-speech', msg);
-      speakWithWebSpeech(safeText, language, onEnd);
-    });
+    return;
+  }
+
+  tryTier2Or3('No Gemini key');
 }

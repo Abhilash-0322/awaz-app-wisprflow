@@ -601,7 +601,8 @@ export class VoiceOrchestrator {
       this.wisprConfig.groqApiKey,
       (ttsEngine, ttsNote) => {
         this.emit({ ttsEngine, ttsNote });
-      }
+      },
+      this.wisprConfig.geminiApiKey
     );
   }
 }

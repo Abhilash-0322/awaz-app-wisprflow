@@ -162,7 +162,16 @@ export function SettingsDrawer({
           onChange={(e) =>
             setDraftWispr({ ...draftWispr, groqApiKey: e.target.value })
           }
-          placeholder="Tier 2: Groq Whisper API Key (gsk_...)"
+          placeholder="Tier 2: Groq API Key (gsk_...)"
+          className="w-full rounded-xl border border-[#CBE0E2] px-3 py-2 text-sm"
+        />
+        <input
+          type="password"
+          value={draftWispr.geminiApiKey}
+          onChange={(e) =>
+            setDraftWispr({ ...draftWispr, geminiApiKey: e.target.value })
+          }
+          placeholder="Tier 1 TTS: Gemini API Key (AQ...)"
           className="w-full rounded-xl border border-[#CBE0E2] px-3 py-2 text-sm"
         />
         <input

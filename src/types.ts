@@ -135,6 +135,7 @@ export interface WisprConfig {
   endpoint: string;
   useWebSocket: boolean;
   groqApiKey: string;
+  geminiApiKey: string;
   llmApiKey: string;
   llmEndpoint: string;
   llmModel: string;
@@ -159,6 +160,6 @@ export interface OrchestratorSnapshot {
   emergencyReason: string | null;
   navigationHint?: string;
   llmActive?: boolean;
-  ttsEngine?: 'groq-orpheus' | 'web-speech';
+  ttsEngine?: 'gemini-tts' | 'groq-orpheus' | 'web-speech';
   ttsNote?: string;
 }
