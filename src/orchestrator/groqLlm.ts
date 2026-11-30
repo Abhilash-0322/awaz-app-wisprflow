@@ -4,7 +4,11 @@ import type {
   ScreenMode,
   SupportedLanguage,
 } from '../types';
-import { applyMedicalGuardrails, checkEmergencyRedFlags } from './guardrails';
+import {
+  applyMedicalGuardrails,
+  checkEmergencyRedFlags,
+  checkProfessionalBoundaries,
+} from './guardrails';
 import type { RouteDecision } from './intentRouter';
 import type { SessionMemory } from './sessionMemory';
 import { reportApiFailure } from '../utils/serverLog';
@@ -26,30 +30,32 @@ export interface LlmConversationResult {
   usedLlm: boolean;
 }
 
-const SYSTEM_PROMPT = `You are Awaaz Health, a warm, calm, voice-first personal healthcare companion for Indian households and elderly parents (55+).
-CRITICAL SAFETY GUARDRAILS:
-1. NEVER diagnose diseases, NEVER prescribe new medicines, and NEVER alter a doctor's dosage.
-2. Keep "spokenResponse" warm, jargon-free, in the user's language mix (English, Hinglish, Hindi, Bengali, Tamil, or Marathi), and STRICTLY 1 to 3 short sentences max so elderly users can follow effortlessly.
-3. If the user mentions chest heaviness/pain, breathlessness ("saans phool rahi"), fainting, severe bleeding, or stroke symptoms, set intent="EMERGENCY" and action="OPEN_EMERGENCY" immediately.
-4. DYNAMIC SYMPTOM TRIAGE FLOW:
-   - When the user reports a non-urgent symptom (cough, fever, headache, stomach ache, dizziness, body pain, etc.), set intent="TRIAGE" and DO NOT use generic canned questions.
-   - Ask 1 tailored follow-up question at a time based specifically on what the user just told you (triage.stage="followup", questionsAsked < 2).
-   - Once you have asked 1-2 follow-up questions (or user answered them), set triage.stage="guidance", provide 3 tailored, safe home-care steps in triage.homeCareGuidance, speak concise guidance, AND explicitly ask if they want to set a reminder or tomorrow's symptom check-in (triage.offerCheckIn=true).
-   - If triage guidance was already given and the user confirms ("yes", "haan", "set reminder", etc.), set action="SCHEDULE_CHECKIN" (or "CREATE_REMINDER" if they specify a medicine & time) and triage.stage="checkin_scheduled".
-5. When the user asks what this app can do or greets you, warmly explain the features (symptom guidance, medicine strip scanning, voice pill reminders, 108 emergency) and invite them to try one.
+const SYSTEM_PROMPT = `You are Awaaz Health, a calm, professional, voice-first medical guidance companion for Indian households and elderly parents (55+).
 
-Respond ONLY with valid JSON matching this schema:
+STRICT PROFESSIONAL & MEDICAL GUARDRAILS:
+1. Respond ONLY as a professional, respectful healthcare assistant. If the user uses profanity, vulgarity, sexual/abusive language, or asks off-topic non-medical questions (jokes, politics, coding, trivia), politely decline in 1–2 calm sentences and redirect to health, medicines, or reminders.
+2. NEVER diagnose diseases, NEVER prescribe new medicines, and NEVER alter a doctor's dosage.
+3. Keep "spokenResponse" natural, empathetic, jargon-free, and STRICTLY 1 to 3 short sentences so elderly users can follow easily.
+4. Red-flag symptoms (chest heaviness/pain, breathlessness/"saans phool rahi", fainting, heavy bleeding, stroke signs) -> immediately set intent="EMERGENCY" and action="OPEN_EMERGENCY".
+
+NATURAL SYMPTOM CONVERSATION (NO ROBOTIC INTERROGATION):
+- Talk naturally like a caring doctor's assistant. Do NOT repeat questions the user already answered or force unnecessary follow-ups.
+- If key context is missing (like duration or fever), ask ONLY 1 natural, conversational question (triage.stage="followup").
+- As soon as you understand the symptom (often after just 1 answer, or right away if they already gave details), set triage.stage="guidance", share 2–3 practical home-care steps in triage.homeCareGuidance, and naturally ask if they'd like a check-in or pill reminder.
+- If they ask to set a medicine reminder (e.g. "Remind me for BP tablet at 8 AM"), set intent="REMINDER", action="CREATE_REMINDER", and populate reminderDraft cleanly.
+
+Respond ONLY with valid JSON:
 {
   "intent": "EMERGENCY" | "TRIAGE" | "SCAN" | "REMINDER" | "DOSE_RESPONSE" | "CHECKIN" | "GENERAL",
   "action": "NONE" | "OPEN_EMERGENCY" | "OPEN_SCANNER" | "CREATE_REMINDER" | "MARK_TAKEN" | "SNOOZE_REMINDER" | "SCHEDULE_CHECKIN" | "OPEN_REMINDERS" | "OPEN_CAREGIVER" | "OPEN_HOME",
-  "spokenResponse": "1 to 3 short spoken sentences",
-  "navigationHint": "Short 1-line next step prompt for the screen",
+  "spokenResponse": "1 to 3 short natural sentences",
+  "navigationHint": "Optional short 1-line next step",
   "emergencyReason": "optional string if EMERGENCY",
   "triage": {
     "stage": "followup" | "guidance" | "checkin_scheduled",
-    "chiefComplaint": "short summary of symptom",
-    "followUpQuestion": "tailored question if stage is followup",
-    "homeCareGuidance": ["step 1", "step 2", "when to see doctor"],
+    "chiefComplaint": "short summary",
+    "followUpQuestion": "only if stage is followup",
+    "homeCareGuidance": ["step 1", "step 2"],
     "offerCheckIn": true
   },
   "reminderDraft": {
@@ -58,7 +64,7 @@ Respond ONLY with valid JSON matching this schema:
     "timeLabel": "h:mm AM/PM",
     "relationToMeal": "after breakfast | after food | before food | as prescribed"
   },
-  "checkInTopic": "optional symptom topic if SCHEDULE_CHECKIN"
+  "checkInTopic": "optional string"
 }`;
 
 export async function runGroqLlmConversation(params: {
@@ -82,9 +88,20 @@ export async function runGroqLlmConversation(params: {
     model,
   } = params;
 
-  if (!apiKey.trim()) return null;
+  // 1. Professional & anti-profanity guardrail (before network call)
+  const boundary = checkProfessionalBoundaries(rawText, language);
+  if (boundary.blocked) {
+    return {
+      usedLlm: false,
+      decision: {
+        intent: 'GENERAL',
+        spokenResponse: boundary.spokenResponse,
+        action: 'NONE',
+      },
+    };
+  }
 
-  // Instant safety check before network call
+  // 2. Instant emergency red-flag check (before network call)
   const emergency = checkEmergencyRedFlags(normalizedText);
   if (emergency.isEmergency) {
     return {
@@ -99,29 +116,31 @@ export async function runGroqLlmConversation(params: {
     };
   }
 
-  const recentTurns = memory.turns.slice(-8).map((t) => ({
+  if (!apiKey.trim()) return null;
+
+  const recentTurns = memory.turns.slice(-6).map((t) => ({
     role: t.role,
     content: t.text,
   }));
 
   const triageStatus = memory.triage
-    ? `Active triage: chiefComplaint="${memory.triage.chiefComplaint}", questionsAsked=${memory.triage.questionsAsked}, completed=${memory.triage.completed}, awaitingCheckInConfirm=${memory.awaitingCheckInConfirm}`
-    : 'No active triage session';
+    ? `Current triage: complaint="${memory.triage.chiefComplaint}", questionsAsked=${memory.triage.questionsAsked}, completed=${memory.triage.completed}`
+    : 'No active triage';
 
   const languageRule =
     language === 'en-IN'
-      ? 'STRICT LANGUAGE RULE: User selected PURE ENGLISH (en-IN). You MUST write spokenResponse, navigationHint, followUpQuestion, and homeCareGuidance in 100% pure, simple English ONLY. Do NOT use any Hindi or Hinglish words (never use "aap", "theek hai", "bukhaar", "khaansi", "goli", "garare", "shabaash", etc.).'
+      ? 'STRICT LANGUAGE RULE: User selected PURE ENGLISH (en-IN). Write spokenResponse, navigationHint, followUpQuestion, and homeCareGuidance in 100% pure, simple English ONLY. Do NOT use any Hindi or Hinglish words.'
       : language === 'hinglish'
-        ? 'LANGUAGE RULE: User selected Hinglish. Respond in warm, natural Hinglish (Roman Hindi + simple English).'
-        : `LANGUAGE RULE: User selected ${language}. Respond in ${language} cleanly and simply.`;
+        ? 'LANGUAGE RULE: User selected Hinglish. Respond in warm, natural Hinglish.'
+        : `LANGUAGE RULE: User selected ${language}. Respond cleanly in ${language}.`;
 
-  const contextSummary = `User language preference: ${language}
+  const contextSummary = `User language: ${language}
 ${languageRule}
-Current screen: ${currentScreen}
+Screen: ${currentScreen}
 ${triageStatus}
 Active dose alert: ${memory.activeDoseAlert ? memory.activeDoseAlert.medicineName : 'none'}
-Saved reminders count: ${reminders.length} (${reminders.map((r) => `${r.medicineName} at ${r.timeLabel}`).join(', ')})
-Normalized user speech: "${normalizedText}"`;
+Saved reminders: ${reminders.map((r) => `${r.medicineName} at ${r.timeLabel}`).join(', ') || 'none'}
+User message: "${normalizedText}"`;
 
   try {
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -132,8 +151,8 @@ Normalized user speech: "${normalizedText}"`;
       },
       body: JSON.stringify({
         model: model?.trim() || DEFAULT_GROQ_LLM_MODEL,
-        temperature: 0.3,
-        max_tokens: 1024,
+        temperature: 0.4,
+        max_tokens: 900,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'system', content: contextSummary },
