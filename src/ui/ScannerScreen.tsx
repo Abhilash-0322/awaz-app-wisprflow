@@ -4,13 +4,13 @@ import type { MedicineScanResult } from '../types';
 import { getPresetMedicineScan, runMedicineOcr } from '../vision/medicineOcr';
 
 interface ScannerScreenProps {
-  groqApiKey?: string;
+  geminiApiKey?: string;
   onScanComplete: (result: MedicineScanResult) => void;
   onClose: () => void;
 }
 
 export function ScannerScreen({
-  groqApiKey,
+  geminiApiKey,
   onScanComplete,
   onClose,
 }: ScannerScreenProps) {
@@ -20,9 +20,9 @@ export function ScannerScreen({
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
-  const hasGroqVision = Boolean(
-    (groqApiKey ?? '').trim() ||
-      ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim()
+  const hasGeminiVision = Boolean(
+    (geminiApiKey ?? '').trim() ||
+      ((import.meta.env.VITE_GEMINI_API_KEY as string | undefined) || '').trim()
   );
 
   useEffect(() => {
@@ -70,7 +70,7 @@ export function ScannerScreen({
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
       ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = await runMedicineOcr(canvas, groqApiKey);
+      const result = await runMedicineOcr(canvas, geminiApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
@@ -82,7 +82,7 @@ export function ScannerScreen({
     if (!file) return;
     setScanning(true);
     try {
-      const result = await runMedicineOcr(file, groqApiKey);
+      const result = await runMedicineOcr(file, geminiApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
@@ -101,13 +101,13 @@ export function ScannerScreen({
           </p>
           <span
             className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-              hasGroqVision
+              hasGeminiVision
                 ? 'bg-[#D1FAE5] text-[#065F46]'
                 : 'bg-[#FEF3C7] text-[#92400E]'
             }`}
           >
-            {hasGroqVision
-              ? 'Vision Pipeline: Main (Tesseract OCR + GPT-OSS-120B)'
+            {hasGeminiVision
+              ? 'Vision Pipeline: Main (Gemini 3.8 Live)'
               : 'Vision Pipeline: Fallback (Tesseract.js Local)'}
           </span>
         </div>

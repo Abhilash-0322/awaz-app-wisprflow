@@ -468,7 +468,7 @@ export function App() {
 
           {snap.screen === 'scanner' && (
             <ScannerScreen
-              groqApiKey={wisprConfig.groqApiKey}
+              geminiApiKey={wisprConfig.geminiApiKey}
               onScanComplete={(res) => orchestrator.handleMedicineScanResult(res)}
               onClose={() => orchestrator.navigateScreen('home')}
             />

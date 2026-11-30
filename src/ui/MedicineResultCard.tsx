@@ -42,15 +42,15 @@ export function MedicineResultCard({
             {scan.ocrSource && (
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  scan.ocrSource === 'tesseract+gpt-oss-120b'
+                  scan.ocrSource === 'gemini-live-vision'
                     ? 'bg-[#D1FAE5] text-[#065F46]'
                     : scan.ocrSource === 'tesseract-fallback'
                       ? 'bg-[#FEF3C7] text-[#92400E]'
                       : 'bg-[#EDF4F5] text-[#355558]'
                 }`}
               >
-                {scan.ocrSource === 'tesseract+gpt-oss-120b'
-                  ? 'Main: Tesseract + GPT-OSS-120B'
+                {scan.ocrSource === 'gemini-live-vision'
+                  ? 'Main: Gemini 3.8 Live'
                   : scan.ocrSource === 'tesseract-fallback'
                     ? 'Fallback: Tesseract Local'
                     : 'Demo Strip'}
