@@ -4,11 +4,16 @@ import type { MedicineScanResult } from '../types';
 import { getPresetMedicineScan, runMedicineOcr } from '../vision/medicineOcr';
 
 interface ScannerScreenProps {
+  groqApiKey?: string;
   onScanComplete: (result: MedicineScanResult) => void;
   onClose: () => void;
 }
 
-export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
+export function ScannerScreen({
+  groqApiKey,
+  onScanComplete,
+  onClose,
+}: ScannerScreenProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -61,7 +66,7 @@ export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
       ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = await runMedicineOcr(canvas);
+      const result = await runMedicineOcr(canvas, groqApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
@@ -73,7 +78,7 @@ export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
     if (!file) return;
     setScanning(true);
     try {
-      const result = await runMedicineOcr(file);
+      const result = await runMedicineOcr(file, groqApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
