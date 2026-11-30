@@ -7,6 +7,7 @@ import type {
 import { applyMedicalGuardrails, checkEmergencyRedFlags } from './guardrails';
 import type { RouteDecision } from './intentRouter';
 import type { SessionMemory } from './sessionMemory';
+import { reportApiFailure } from '../utils/serverLog';
 
 export const DEFAULT_GROQ_LLM_MODEL = 'openai/gpt-oss-120b';
 
@@ -205,7 +206,7 @@ Normalized user speech: "${normalizedText}"`;
       },
     };
   } catch (err) {
-    console.warn('Groq LLM fallback to local intent router:', err);
+    reportApiFailure('Groq LLM (gpt-oss-120b)', err);
     return null;
   }
 }

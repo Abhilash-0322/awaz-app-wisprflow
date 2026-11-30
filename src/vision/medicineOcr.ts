@@ -1,6 +1,7 @@
 import { createWorker } from 'tesseract.js';
 import type { MedicineScanResult } from '../types';
 import { enforceShortSpokenSentences } from '../voice/tts';
+import { reportApiFailure } from '../utils/serverLog';
 
 export const GROQ_OCR_REASONING_MODEL = 'openai/gpt-oss-120b';
 
@@ -243,7 +244,7 @@ export async function runMedicineOcr(
         return llmParsed;
       }
     } catch (err) {
-      console.warn('Groq OCR reasoning fallback to local parser:', err);
+      reportApiFailure('Groq OCR Reasoning', err);
     }
   }
 

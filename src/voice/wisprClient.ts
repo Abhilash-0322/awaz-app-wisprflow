@@ -3,6 +3,7 @@ import { downsampleBuffer, encodeWavBase64 } from './audioEncoder';
 import { AdaptiveHouseholdVad } from './vad';
 import { applyVoiceCorrection } from './voiceCorrection';
 import { evaluateSpeechRecovery } from './speechRecovery';
+import { reportApiFailure } from '../utils/serverLog';
 
 const INDIAN_MEDICAL_DICTIONARY = [
   'Awaaz Health',
@@ -454,7 +455,7 @@ export function startVoiceCapture(
           cloudSucceeded = true;
         }
       } catch (err) {
-        console.warn('Wispr Flow failed, falling back to Groq Whisper:', err);
+        reportApiFailure('Wispr Flow STT', err);
       }
     }
 
@@ -474,7 +475,7 @@ export function startVoiceCapture(
           cloudSucceeded = true;
         }
       } catch (err) {
-        console.warn('Groq Whisper failed or quota reached, falling back to Web Speech:', err);
+        reportApiFailure('Groq Whisper STT', err);
       }
     }
 

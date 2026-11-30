@@ -1,4 +1,5 @@
 import type { SupportedLanguage } from '../types';
+import { reportApiFailure } from '../utils/serverLog';
 
 export const GEMINI_LIVE_MODEL = 'models/gemini-3.8-live';
 export const GEMINI_LIVE_VOICE = 'Zephyr';
@@ -456,7 +457,7 @@ export function speakText(
         .catch((err: unknown) => {
           if (controller.signal.aborted) return;
           const msg = err instanceof Error ? err.message : 'Groq TTS error';
-          console.warn('Groq TTS fallback to Web Speech:', msg);
+          reportApiFailure('Groq Orpheus TTS', msg);
           onEngineSelected?.('web-speech', msg);
           speakWithWebSpeech(safeText, language, onEnd);
         });
@@ -478,7 +479,7 @@ export function speakText(
         if (controller.signal.aborted) return;
         const liveMsg =
           liveErr instanceof Error ? liveErr.message : 'Gemini Live error';
-        console.warn('Gemini Live TTS fallback to Groq/Web Speech:', liveMsg);
+        reportApiFailure('Gemini Live TTS', liveMsg);
         tryTier2Or3(liveMsg);
       });
     return;
