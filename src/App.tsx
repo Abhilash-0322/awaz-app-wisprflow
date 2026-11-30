@@ -46,6 +46,7 @@ import { RemindersScreen } from './ui/RemindersScreen';
 import { ScannerScreen } from './ui/ScannerScreen';
 import { SettingsDrawer } from './ui/SettingsDrawer';
 import { VoiceDemoBar } from './ui/VoiceDemoBar';
+import { UI_STRINGS } from './ui/i18n';
 
 const LANGUAGES: Array<{ code: SupportedLanguage; label: string }> = [
   { code: 'hinglish', label: 'Hinglish' },
@@ -69,6 +70,7 @@ export function App() {
   );
   const [greeted, setGreeted] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const t = UI_STRINGS[snap.language] || UI_STRINGS.hinglish;
   const activeLangLabel =
     LANGUAGES.find((l) => l.code === snap.language)?.label || 'Hinglish';
 
@@ -174,7 +176,7 @@ export function App() {
                   </span>
                 </div>
                 <p className="text-[11px] font-semibold text-[#4A6B6E]">
-                  Voice-First Health Companion
+                  {t.tagline}
                 </p>
               </div>
             </div>
@@ -191,7 +193,7 @@ export function App() {
                 }`}
               >
                 <Mic className="h-4 w-4" />
-                Voice Home
+                {t.navHome}
               </button>
               <button
                 type="button"
@@ -205,7 +207,7 @@ export function App() {
                 }`}
               >
                 <Camera className="h-4 w-4" />
-                Scan Rx
+                {t.navScan}
               </button>
               <button
                 type="button"
@@ -217,7 +219,7 @@ export function App() {
                 }`}
               >
                 <Bell className="h-4 w-4" />
-                Reminders ({reminders.length})
+                {t.navReminders} ({reminders.length})
               </button>
             </nav>
 
@@ -268,10 +270,10 @@ export function App() {
               >
                 <div>
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B6E75]">
-                    First Launch Greeting
+                    {t.firstLaunchTitle}
                   </p>
                   <p className="text-sm font-bold text-[#0F2426]">
-                    Tap to hear Awaaz Health introduce itself
+                    {t.firstLaunchSub}
                   </p>
                 </div>
                 <Volume2 className="h-6 w-6 shrink-0 text-[#0B6E75]" />
@@ -283,7 +285,7 @@ export function App() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
-                    Awaaz Health Says
+                    {t.awaazSays}
                   </span>
                   {snap.llmActive && (
                     <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
@@ -297,7 +299,7 @@ export function App() {
                   className="flex items-center gap-1 rounded-full bg-[#E6F4F5] px-2.5 py-1 text-xs font-bold text-[#0B6E75]"
                 >
                   <Volume2 className="h-3.5 w-3.5" />
-                  Replay
+                  {t.replay}
                 </button>
               </div>
               <p className="mt-1.5 text-lg font-bold leading-snug text-[#0F2426]">
@@ -305,12 +307,12 @@ export function App() {
               </p>
               {snap.navigationHint && (
                 <p className="mt-2 rounded-xl bg-[#E6F4F5] px-3 py-1.5 text-xs font-bold text-[#0B6E75]">
-                  Next: {snap.navigationHint}
+                  {t.nextStep} {snap.navigationHint}
                 </p>
               )}
               {snap.lastUserTranscript && (
                 <p className="mt-2 border-t border-[#EDF4F5] pt-2 text-xs font-medium text-[#4A6B6E]">
-                  You said: "{snap.lastUserTranscript}"
+                  {t.youSaid} "{snap.lastUserTranscript}"
                 </p>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#EDF4F5] pt-2 text-[10px] font-bold">
@@ -337,6 +339,7 @@ export function App() {
             <div className="flex justify-center py-1 lg:rounded-3xl lg:border lg:border-[#CBE0E2] lg:bg-white lg:p-5 lg:shadow-sm">
               <MicButton
                 state={snap.state}
+                language={snap.language}
                 noiseDb={snap.noiseFloorDb}
                 onClick={handleMicPress}
               />
@@ -553,10 +556,10 @@ export function App() {
                   <Camera className="h-6 w-6 text-[#0B6E75]" />
                   <div>
                     <p className="text-sm font-extrabold text-[#0F2426]">
-                      Scan Medicine
+                      {t.scanMedicine}
                     </p>
                     <p className="text-xs font-medium text-[#4A6B6E]">
-                      Read strip or Rx
+                      {t.scanMedicineSub}
                     </p>
                   </div>
                 </button>
@@ -569,10 +572,10 @@ export function App() {
                   <Bell className="h-6 w-6 text-[#D97706]" />
                   <div>
                     <p className="text-sm font-extrabold text-[#0F2426]">
-                      Reminders ({reminders.length})
+                      {t.remindersTitle} ({reminders.length})
                     </p>
                     <p className="text-xs font-medium text-[#4A6B6E]">
-                      Doses & check-ins
+                      {t.remindersSub}
                     </p>
                   </div>
                 </button>
@@ -582,14 +585,14 @@ export function App() {
               <div className="hidden lg:block rounded-3xl border border-[#CBE0E2] bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between pb-3">
                   <h2 className="text-base font-extrabold text-[#0F2426]">
-                    Today's Medicine Schedule
+                    {t.todaySchedule}
                   </h2>
                   <button
                     type="button"
                     onClick={() => orchestrator.navigateScreen('reminders')}
                     className="text-xs font-bold text-[#0B6E75] hover:underline"
                   >
-                    Manage All →
+                    {t.manageAll}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -626,7 +629,7 @@ export function App() {
           </div>
 
           <p className="text-center text-[11px] font-medium text-[#4A6B6E]">
-            Guidance only — not a medical diagnosis or prescription.
+            {t.disclaimer}
           </p>
           </div>
         </main>
@@ -641,7 +644,7 @@ export function App() {
             }`}
           >
             <Mic className="h-5 w-5" />
-            Voice Home
+            {t.navHome}
           </button>
           <button
             type="button"
@@ -655,7 +658,7 @@ export function App() {
             }`}
           >
             <Camera className="h-5 w-5" />
-            Scan Rx
+            {t.navScan}
           </button>
           <button
             type="button"
@@ -667,7 +670,7 @@ export function App() {
             }`}
           >
             <Bell className="h-5 w-5" />
-            Reminders
+            {t.navReminders}
           </button>
         </nav>
 
@@ -695,7 +698,7 @@ export function App() {
               <div className="flex items-center gap-2">
                 <Globe className="h-5 w-5 text-[#0B6E75]" />
                 <h2 className="text-lg font-extrabold text-[#0F2426]">
-                  Choose Language
+                  {t.chooseLanguage}
                 </h2>
               </div>
               <button
@@ -709,7 +712,7 @@ export function App() {
             </div>
 
             <p className="mt-3 text-xs font-semibold text-[#4A6B6E]">
-              Awaaz Health understands natural code-switching across Indian languages.
+              {t.languageHint}
             </p>
 
             <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto">
