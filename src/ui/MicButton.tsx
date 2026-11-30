@@ -10,6 +10,7 @@ interface MicButtonProps {
 }
 
 export function MicButton({ state, language, noiseDb, onClick }: MicButtonProps) {
+  void noiseDb; // kept for DEBUG status line below
   const t = UI_STRINGS[language] || UI_STRINGS['en-IN'];
   const isListening = state === 'Listening';
   const isProcessing = state === 'Processing';
@@ -55,10 +56,12 @@ export function MicButton({ state, language, noiseDb, onClick }: MicButtonProps)
         <p className="text-base font-bold tracking-tight text-[#0F2426]">
           {statusLabel}
         </p>
+        {/* DEBUG: State & Room Noise telemetry
         <p className="text-xs font-medium text-[#4A6B6E]">
           {t.stateLabel}: <span className="font-semibold text-[#0B6E75]">{state}</span> •{' '}
           {t.roomNoise}: {noiseDb} dB
         </p>
+        */}
       </div>
     </div>
   );

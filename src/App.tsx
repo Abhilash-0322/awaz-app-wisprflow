@@ -45,7 +45,7 @@ import { MicButton } from './ui/MicButton';
 import { RemindersScreen } from './ui/RemindersScreen';
 import { ScannerScreen } from './ui/ScannerScreen';
 import { SettingsDrawer } from './ui/SettingsDrawer';
-import { VoiceDemoBar } from './ui/VoiceDemoBar';
+// DEBUG: import { VoiceDemoBar } from './ui/VoiceDemoBar';
 import { UI_STRINGS } from './ui/i18n';
 
 const LANGUAGES: Array<{ code: SupportedLanguage; label: string }> = [
@@ -167,6 +167,7 @@ export function App() {
                   <h1 className="text-lg font-extrabold tracking-tight text-[#0F2426]">
                     Awaaz Health
                   </h1>
+                  {/* DEBUG: Active STT pipeline badge
                   <span className="rounded-full bg-[#E6F4F5] px-2 py-0.5 text-[10px] font-bold text-[#0B6E75]">
                     {wisprConfig.apiKey.trim()
                       ? 'Wispr Flow'
@@ -174,6 +175,7 @@ export function App() {
                         ? 'Groq Whisper'
                         : 'Web Speech'}
                   </span>
+                  */}
                 </div>
                 <p className="text-[11px] font-semibold text-[#4A6B6E]">
                   {t.tagline}
@@ -287,11 +289,13 @@ export function App() {
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
                     {t.awaazSays}
                   </span>
+                  {/* DEBUG: LLM model badge
                   {snap.llmActive && (
                     <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
                       GPT-OSS-120B
                     </span>
                   )}
+                  */}
                 </div>
                 <button
                   type="button"
@@ -315,6 +319,7 @@ export function App() {
                   {t.youSaid} "{snap.lastUserTranscript}"
                 </p>
               )}
+              {/* DEBUG: Live STT / LLM / TTS pipeline status strip
               <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#EDF4F5] pt-2 text-[10px] font-bold">
                 <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
                   STT: {snap.lastSource}
@@ -333,6 +338,7 @@ export function App() {
                   {snap.ttsNote ? ` (${snap.ttsNote})` : ''}
                 </span>
               </div>
+              */}
             </div>
 
             {/* Central 120px Pulsing Mic Button */}
@@ -345,7 +351,7 @@ export function App() {
               />
             </div>
 
-            {/* Desktop Demo Bar placement */}
+            {/* DEBUG: Desktop Demo Bar placement
             <div className="hidden lg:block">
               <VoiceDemoBar
                 snapshot={snap}
@@ -355,6 +361,7 @@ export function App() {
                 }}
               />
             </div>
+            */}
           </div>
 
           {/* Right Column: Dynamic Clinical Workspace */}
@@ -617,7 +624,7 @@ export function App() {
             </div>
           )}
 
-          {/* Mobile Demo Bar placement */}
+          {/* DEBUG: Mobile Demo Bar placement
           <div className="lg:hidden">
             <VoiceDemoBar
               snapshot={snap}
@@ -627,6 +634,7 @@ export function App() {
               }}
             />
           </div>
+          */}
 
           <p className="text-center text-[11px] font-medium text-[#4A6B6E]">
             {t.disclaimer}
