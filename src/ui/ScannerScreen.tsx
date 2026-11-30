@@ -107,8 +107,8 @@ export function ScannerScreen({
             }`}
           >
             {hasGroqVision
-              ? 'Vision Pipeline: Main (Groq Llama 4 Vision)'
-              : 'Vision Pipeline: Fallback (Tesseract.js OCR)'}
+              ? 'Vision Pipeline: Main (Tesseract OCR + GPT-OSS-120B)'
+              : 'Vision Pipeline: Fallback (Tesseract.js Local)'}
           </span>
         </div>
         <button

@@ -2,7 +2,7 @@ import { createWorker } from 'tesseract.js';
 import type { MedicineScanResult } from '../types';
 import { enforceShortSpokenSentences } from '../voice/tts';
 
-export const GROQ_VISION_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+export const GROQ_OCR_REASONING_MODEL = 'openai/gpt-oss-120b';
 
 interface KnownMedicineInfo {
   keywords: RegExp;
@@ -96,7 +96,6 @@ export function parseMedicineFromOcrText(
     }
   }
 
-  // If text was readable but not in known OTC list, state what was read without inventing dosage
   return {
     id: `scan-${Date.now()}`,
     timestamp: Date.now(),
@@ -111,27 +110,11 @@ export function parseMedicineFromOcrText(
   };
 }
 
-async function imageSourceToDataUrl(
-  imageSource: string | HTMLCanvasElement | File
-): Promise<string> {
-  if (typeof imageSource === 'string') {
-    return imageSource;
-  }
-  if (typeof HTMLCanvasElement !== 'undefined' && imageSource instanceof HTMLCanvasElement) {
-    return imageSource.toDataURL('image/jpeg', 0.85);
-  }
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.readAsDataURL(imageSource as File);
-  });
-}
-
-async function runGroqVisionOcr(
-  dataUrl: string,
+async function interpretOcrWithGroqLlm(
+  rawText: string,
+  confidence: number,
   groqApiKey: string
-): Promise<MedicineScanResult> {
+): Promise<MedicineScanResult | null> {
   const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -139,61 +122,49 @@ async function runGroqVisionOcr(
       Authorization: `Bearer ${groqApiKey.trim()}`,
     },
     body: JSON.stringify({
-      model: GROQ_VISION_MODEL,
+      model: GROQ_OCR_REASONING_MODEL,
       temperature: 0.1,
-      max_tokens: 300,
-      response_format: { type: 'json_object' },
+      max_tokens: 700,
       messages: [
         {
           role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `You are a medical label & prescription reader for elderly Indian patients.
-Analyze this medicine strip or prescription photo carefully.
+          content: `You are a medical label & prescription assistant for elderly Indian patients.
+Raw OCR text extracted from a medicine strip or prescription (OCR confidence: ${Math.round(confidence)}%):
+"""
+${rawText}
+"""
 SAFETY RULES:
-- If the image is blurry, cropped, or handwriting is unclear, set "legible": false and NEVER fabricate dosage.
-- Never prescribe new medicines or invent dosages not visible on the label/prescription.
-- Explain purpose in simple, jargon-free English.
+- Fix obvious OCR character typos (like "5OOmg" -> "500mg"), ONLY if the medicine name is genuinely recognizable.
+- If the OCR text is garbled, unreadable, or lacks a clear medicine name, set "legible": false and NEVER invent dosage.
+- Explain purpose in simple layman terms.
 
-Respond ONLY with valid JSON:
+Respond ONLY with JSON:
 {
   "legible": boolean,
-  "medicineName": "string (e.g. Paracetamol 500mg)",
-  "purpose": "simple layman purpose (e.g. fever and body pain)",
-  "dosageInstruction": "visible dosage instruction or 'Please confirm with your doctor or pharmacist.'",
-  "rawOcrText": "key text seen on strip/label",
-  "suggestedTime": "HH:mm (optional, e.g. 09:00 or 21:00)"
+  "medicineName": "string",
+  "purpose": "simple purpose",
+  "dosageInstruction": "printed/prescribed instruction or 'Please confirm dosage with your doctor or pharmacist.'",
+  "suggestedTime": "HH:mm"
 }`,
-            },
-            {
-              type: 'image_url',
-              image_url: { url: dataUrl },
-            },
-          ],
         },
       ],
     }),
   });
 
-  if (!response.ok) {
-    throw new Error(`Groq Vision HTTP ${response.status}`);
-  }
+  if (!response.ok) return null;
 
   const data = (await response.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
   const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error('Empty Groq Vision response');
-  }
+  const jsonMatch = content?.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
 
-  const parsed = JSON.parse(content) as {
+  const parsed = JSON.parse(jsonMatch[0]) as {
     legible?: boolean;
     medicineName?: string;
     purpose?: string;
     dosageInstruction?: string;
-    rawOcrText?: string;
     suggestedTime?: string;
   };
 
@@ -205,11 +176,11 @@ Respond ONLY with valid JSON:
       medicineName: 'Unclear Handwriting / Label',
       purpose: 'Could not verify safely',
       dosageInstruction: 'Please confirm with your pharmacist or doctor.',
-      rawOcrText: parsed.rawOcrText || '',
-      confidence: 30,
+      rawOcrText: rawText,
+      confidence,
       spokenSummary:
         'The handwriting is unclear. Please confirm with your pharmacist or doctor.',
-      ocrSource: 'groq-vision',
+      ocrSource: 'tesseract+gpt-oss-120b',
     };
   }
 
@@ -226,54 +197,61 @@ Respond ONLY with valid JSON:
     medicineName: name,
     purpose,
     dosageInstruction: dosage,
-    rawOcrText: parsed.rawOcrText || name,
-    confidence: 95,
+    rawOcrText: rawText,
+    confidence,
     spokenSummary: enforceShortSpokenSentences(
       `This is ${name} for ${purpose}. ${dosage}`
     ),
     suggestedTime: parsed.suggestedTime || '09:00',
-    ocrSource: 'groq-vision',
+    ocrSource: 'tesseract+gpt-oss-120b',
   };
 }
 
 /**
- * 2-Tier Medicine Vision Waterfall:
- * 1. Groq Llama 4 Scout Vision (meta-llama/llama-4-scout-17b-16e-instruct) when Groq key is available
- * 2. Local in-browser Tesseract.js OCR fallback
+ * 2-Tier Medicine Recognition Pipeline:
+ * 1. Tesseract.js extracts text locally + Groq openai/gpt-oss-120b interprets Indian medicines & OCR typos
+ * 2. Local regex parser fallback when offline or no Groq key is set
  */
 export async function runMedicineOcr(
   imageSource: string | HTMLCanvasElement | File,
   groqApiKey?: string
 ): Promise<MedicineScanResult> {
+  const worker = await createWorker('eng');
+  let rawText = '';
+  let confidence = 0;
+
+  try {
+    const result = await worker.recognize(imageSource);
+    rawText = (result.data.text || '').replace(/\s+/g, ' ').trim();
+    confidence = result.data.confidence || 0;
+  } finally {
+    await worker.terminate();
+  }
+
   const effectiveKey =
     (groqApiKey ?? '').trim() ||
     ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
 
-  if (effectiveKey) {
+  if (effectiveKey && confidence >= 40 && rawText.length >= 4) {
     try {
-      const dataUrl = await imageSourceToDataUrl(imageSource);
-      if (dataUrl) {
-        return await runGroqVisionOcr(dataUrl, effectiveKey);
+      const llmParsed = await interpretOcrWithGroqLlm(
+        rawText,
+        confidence,
+        effectiveKey
+      );
+      if (llmParsed) {
+        return llmParsed;
       }
     } catch (err) {
-      console.warn('Groq Vision fallback to Tesseract.js:', err);
+      console.warn('Groq OCR reasoning fallback to local parser:', err);
     }
   }
 
-  const worker = await createWorker('eng');
-  try {
-    const result = await worker.recognize(imageSource);
-    const parsed = parseMedicineFromOcrText(
-      result.data.text || '',
-      result.data.confidence || 0
-    );
-    return {
-      ...parsed,
-      ocrSource: 'tesseract-fallback',
-    };
-  } finally {
-    await worker.terminate();
-  }
+  const fallback = parseMedicineFromOcrText(rawText, confidence);
+  return {
+    ...fallback,
+    ocrSource: 'tesseract-fallback',
+  };
 }
 
 export function getPresetMedicineScan(preset: 'paracetamol' | 'blurry'): MedicineScanResult {

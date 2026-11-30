@@ -89,7 +89,7 @@ export interface MedicineScanResult {
   confidence: number;
   spokenSummary: string;
   suggestedTime?: string;
-  ocrSource?: 'groq-vision' | 'tesseract-fallback' | 'preset-demo';
+  ocrSource?: 'tesseract+gpt-oss-120b' | 'tesseract-fallback' | 'preset-demo';
 }
 
 export interface ReminderItem {

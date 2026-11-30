@@ -99,8 +99,7 @@ Normalized user speech: "${normalizedText}"`;
       body: JSON.stringify({
         model: model?.trim() || DEFAULT_GROQ_LLM_MODEL,
         temperature: 0.3,
-        max_tokens: 350,
-        response_format: { type: 'json_object' },
+        max_tokens: 1024,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'system', content: contextSummary },
@@ -120,7 +119,10 @@ Normalized user speech: "${normalizedText}"`;
     const content = payload.choices?.[0]?.message?.content;
     if (!content) return null;
 
-    const parsed = JSON.parse(content) as {
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+
+    const parsed = JSON.parse(jsonMatch[0]) as {
       intent?: IntentType;
       action?: string;
       spokenResponse?: string;
