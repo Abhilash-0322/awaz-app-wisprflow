@@ -160,6 +160,6 @@ export interface OrchestratorSnapshot {
   emergencyReason: string | null;
   navigationHint?: string;
   llmActive?: boolean;
-  ttsEngine?: 'gemini-tts' | 'groq-orpheus' | 'web-speech';
+  ttsEngine?: 'gemini-live-tts' | 'gemini-tts' | 'groq-orpheus' | 'web-speech';
   ttsNote?: string;
 }
