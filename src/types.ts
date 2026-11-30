@@ -130,12 +130,15 @@ export interface UserProfile {
   firstLaunchDone: boolean;
 }
 
+export type TtsMode = 'auto_3tier' | 'browser_only';
+
 export interface WisprConfig {
   apiKey: string;
   endpoint: string;
   useWebSocket: boolean;
   groqApiKey: string;
   geminiApiKey: string;
+  ttsMode?: TtsMode;
   llmApiKey: string;
   llmEndpoint: string;
   llmModel: string;

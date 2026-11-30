@@ -602,7 +602,8 @@ export class VoiceOrchestrator {
       (ttsEngine, ttsNote) => {
         this.emit({ ttsEngine, ttsNote });
       },
-      this.wisprConfig.geminiApiKey
+      this.wisprConfig.geminiApiKey,
+      this.wisprConfig.ttsMode || 'auto_3tier'
     );
   }
 }

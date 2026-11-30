@@ -1,4 +1,4 @@
-import type { SupportedLanguage } from '../types';
+import type { SupportedLanguage, TtsMode } from '../types';
 import { reportApiFailure } from '../utils/serverLog';
 
 export const GEMINI_LIVE_MODEL = 'models/gemini-3.8-live';
@@ -423,10 +423,17 @@ export function speakText(
   onEnd?: () => void,
   groqApiKey?: string,
   onEngineSelected?: (engine: TtsEngineType, note?: string) => void,
-  geminiApiKey?: string
+  geminiApiKey?: string,
+  ttsMode: TtsMode = 'auto_3tier'
 ): void {
   const safeText = enforceShortSpokenSentences(text);
   stopSpeaking();
+
+  if (ttsMode === 'browser_only') {
+    onEngineSelected?.('web-speech', 'Browser TTS Only');
+    speakWithWebSpeech(safeText, language, onEnd);
+    return;
+  }
 
   const effectiveGeminiKey =
     (geminiApiKey ?? '').trim() ||

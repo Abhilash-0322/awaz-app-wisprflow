@@ -1,6 +1,6 @@
-import { ClipboardList, KeyRound, Save, UserCheck, X } from 'lucide-react';
+import { ClipboardList, KeyRound, Save, UserCheck, Volume2, X } from 'lucide-react';
 import { useState } from 'react';
-import type { CaregiverLog, UserProfile, WisprConfig } from '../types';
+import type { CaregiverLog, TtsMode, UserProfile, WisprConfig } from '../types';
 
 interface SettingsDrawerProps {
   profile: UserProfile;
@@ -135,6 +135,53 @@ export function SettingsDrawer({
             placeholder="Caregiver Phone"
             className="rounded-xl border border-[#CBE0E2] px-3 py-2 text-sm"
           />
+        </div>
+      </div>
+
+      {/* Voice Output (TTS) Selector */}
+      <div className="space-y-2 border-t border-[#E2EEF0] pt-3">
+        <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0F2426]">
+          <Volume2 className="h-4 w-4 text-[#0B6E75]" />
+          Voice Output (TTS Mode)
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          {(
+            [
+              {
+                mode: 'auto_3tier' as TtsMode,
+                title: '3-Tier Voice',
+                sub: 'Gemini Live → Groq → Browser',
+              },
+              {
+                mode: 'browser_only' as TtsMode,
+                title: 'Browser TTS Only',
+                sub: 'Offline / zero API calls',
+              },
+            ] as const
+          ).map((opt) => {
+            const active = (draftWispr.ttsMode || 'auto_3tier') === opt.mode;
+            return (
+              <button
+                key={opt.mode}
+                type="button"
+                onClick={() => {
+                  const next = { ...draftWispr, ttsMode: opt.mode };
+                  setDraftWispr(next);
+                  onSaveWisprConfig(next);
+                }}
+                className={`rounded-2xl border-2 p-3 text-left transition-colors ${
+                  active
+                    ? 'border-[#0B6E75] bg-[#E6F4F5] text-[#0B6E75]'
+                    : 'border-[#E2EEF0] bg-[#F4F9FA] text-[#0F2426] hover:border-[#0B6E75]/40'
+                }`}
+              >
+                <p className="text-xs font-extrabold">{opt.title}</p>
+                <p className="mt-0.5 text-[11px] font-medium text-[#4A6B6E]">
+                  {opt.sub}
+                </p>
+              </button>
+            );
+          })}
         </div>
       </div>
 
