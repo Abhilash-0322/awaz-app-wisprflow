@@ -250,23 +250,12 @@ export class VoiceOrchestrator {
       this.wisprConfig.groqApiKey.trim() ||
       ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
 
-    let decision = routeIntent(
-      cleanedText,
-      normalizedText,
-      activeLang,
-      this.memory
-    );
+    let decision: ReturnType<typeof routeIntent> | null = null;
     let navigationHint: string | undefined;
     let llmActive = false;
 
-    // Use Groq LLM (openai/gpt-oss-120b) for natural conversation & smart navigation
-    // when not inside a strict multi-turn triage or dose-response confirmation
-    if (
-      effectiveLlmKey &&
-      !this.memory.triage?.active &&
-      !this.memory.awaitingCheckInConfirm &&
-      !this.memory.awaitingScanReminderConfirm
-    ) {
+    // Try Groq LLM (openai/gpt-oss-120b) first for dynamic triage, conversation & navigation
+    if (effectiveLlmKey && !this.memory.awaitingScanReminderConfirm) {
       const reminders = await getReminders();
       const llmRes = await runGroqLlmConversation({
         rawText: cleanedText,
@@ -283,7 +272,52 @@ export class VoiceOrchestrator {
         decision = llmRes.decision;
         navigationHint = llmRes.navigationHint;
         llmActive = llmRes.usedLlm;
+
+        if (llmRes.triage) {
+          if (llmRes.triage.stage === 'followup') {
+            const prevCount = this.memory.triage?.questionsAsked ?? 0;
+            this.memory.triage = {
+              active: true,
+              chiefComplaint: llmRes.triage.chiefComplaint || cleanedText,
+              symptomCategory: 'Guided',
+              questionsAsked: prevCount + 1,
+              maxQuestions: 2,
+              answers: this.memory.triage?.answers || [],
+              currentQuestion:
+                llmRes.triage.followUpQuestion || decision.spokenResponse,
+              completed: false,
+            };
+          } else if (llmRes.triage.stage === 'guidance') {
+            this.memory.triage = {
+              active: false,
+              chiefComplaint:
+                llmRes.triage.chiefComplaint ||
+                this.memory.triage?.chiefComplaint ||
+                cleanedText,
+              symptomCategory: 'Guided',
+              questionsAsked: this.memory.triage?.questionsAsked ?? 2,
+              maxQuestions: 2,
+              answers: this.memory.triage?.answers || [],
+              guidance: llmRes.triage.homeCareGuidance || [],
+              completed: true,
+              offerCheckIn: llmRes.triage.offerCheckIn ?? true,
+            };
+            this.memory.awaitingCheckInConfirm =
+              llmRes.triage.offerCheckIn ?? true;
+          } else if (llmRes.triage.stage === 'checkin_scheduled') {
+            this.memory.clearTriage();
+          }
+        }
       }
+    }
+
+    if (!decision) {
+      decision = routeIntent(
+        cleanedText,
+        normalizedText,
+        activeLang,
+        this.memory
+      );
     }
 
     this.memory.addTurn('assistant', decision.spokenResponse);
