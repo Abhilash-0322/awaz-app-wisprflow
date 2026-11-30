@@ -209,6 +209,7 @@ Respond ONLY with valid JSON:
       confidence: 30,
       spokenSummary:
         'The handwriting is unclear. Please confirm with your pharmacist or doctor.',
+      ocrSource: 'groq-vision',
     };
   }
 
@@ -231,6 +232,7 @@ Respond ONLY with valid JSON:
       `This is ${name} for ${purpose}. ${dosage}`
     ),
     suggestedTime: parsed.suggestedTime || '09:00',
+    ocrSource: 'groq-vision',
   };
 }
 
@@ -261,10 +263,14 @@ export async function runMedicineOcr(
   const worker = await createWorker('eng');
   try {
     const result = await worker.recognize(imageSource);
-    return parseMedicineFromOcrText(
+    const parsed = parseMedicineFromOcrText(
       result.data.text || '',
       result.data.confidence || 0
     );
+    return {
+      ...parsed,
+      ocrSource: 'tesseract-fallback',
+    };
   } finally {
     await worker.terminate();
   }
@@ -272,10 +278,16 @@ export async function runMedicineOcr(
 
 export function getPresetMedicineScan(preset: 'paracetamol' | 'blurry'): MedicineScanResult {
   if (preset === 'blurry') {
-    return parseMedicineFromOcrText('x7# ...', 22);
+    return {
+      ...parseMedicineFromOcrText('x7# ...', 22),
+      ocrSource: 'preset-demo',
+    };
   }
-  return parseMedicineFromOcrText(
-    'PARACETAMOL TABLETS IP 500mg - 1 Tab After Food - Fever & Body Pain',
-    94
-  );
+  return {
+    ...parseMedicineFromOcrText(
+      'PARACETAMOL TABLETS IP 500mg - 1 Tab After Food - Fever & Body Pain',
+      94
+    ),
+    ocrSource: 'preset-demo',
+  };
 }

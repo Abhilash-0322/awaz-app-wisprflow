@@ -35,9 +35,28 @@ export function MedicineResultCard({
           )}
         </div>
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-[#4A6B6E]">
-            {scan.legible ? 'Verified Strip Info' : 'Safety Guardrail'}
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#4A6B6E]">
+              {scan.legible ? 'Verified Strip Info' : 'Safety Guardrail'}
+            </span>
+            {scan.ocrSource && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  scan.ocrSource === 'groq-vision'
+                    ? 'bg-[#D1FAE5] text-[#065F46]'
+                    : scan.ocrSource === 'tesseract-fallback'
+                      ? 'bg-[#FEF3C7] text-[#92400E]'
+                      : 'bg-[#EDF4F5] text-[#355558]'
+                }`}
+              >
+                {scan.ocrSource === 'groq-vision'
+                  ? 'Main: Groq Vision'
+                  : scan.ocrSource === 'tesseract-fallback'
+                    ? 'Fallback: Tesseract OCR'
+                    : 'Demo Strip'}
+              </span>
+            )}
+          </div>
           <h2 className="text-xl font-extrabold text-[#0F2426]">
             {scan.medicineName}
           </h2>

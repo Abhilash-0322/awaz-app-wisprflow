@@ -20,6 +20,10 @@ export function ScannerScreen({
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const hasGroqVision = Boolean(
+    (groqApiKey ?? '').trim() ||
+      ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim()
+  );
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -95,6 +99,17 @@ export function ScannerScreen({
           <p className="text-xs font-medium text-[#4A6B6E]">
             Hold the medicine strip steady in good light
           </p>
+          <span
+            className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+              hasGroqVision
+                ? 'bg-[#D1FAE5] text-[#065F46]'
+                : 'bg-[#FEF3C7] text-[#92400E]'
+            }`}
+          >
+            {hasGroqVision
+              ? 'Vision Pipeline: Main (Groq Llama 4 Vision)'
+              : 'Vision Pipeline: Fallback (Tesseract.js OCR)'}
+          </span>
         </div>
         <button
           type="button"
