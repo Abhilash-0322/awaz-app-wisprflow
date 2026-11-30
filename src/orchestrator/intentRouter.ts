@@ -93,6 +93,8 @@ export function routeIntent(
     };
   }
 
+  const isEn = language === 'en-IN';
+
   // 2. Dose alert voice responses ("Le li", "Taken", "10 minute baad")
   if (
     memory.activeDoseAlert &&
@@ -102,7 +104,9 @@ export function routeIntent(
     return {
       intent: 'DOSE_RESPONSE',
       spokenResponse: applyMedicalGuardrails(
-        `Shabaash! ${med} taken mark kar diya hai. Apna khayal rakhein.`
+        isEn
+          ? `Great! I have marked ${med} as taken. Take care.`
+          : `Shabaash! ${med} taken mark kar diya hai. Apna khayal rakhein.`
       ),
       action: 'MARK_TAKEN',
     };
@@ -115,7 +119,9 @@ export function routeIntent(
     return {
       intent: 'DOSE_RESPONSE',
       spokenResponse: applyMedicalGuardrails(
-        'Theek hai, main 10 minute baad phir yaad dilaunga.'
+        isEn
+          ? 'Okay, I will remind you again in 10 minutes.'
+          : 'Theek hai, main 10 minute baad phir yaad dilaunga.'
       ),
       action: 'SNOOZE_REMINDER',
     };
@@ -129,7 +135,9 @@ export function routeIntent(
       return {
         intent: 'CHECKIN',
         spokenResponse: applyMedicalGuardrails(
-          'Kal subah 9 baje main notification bhej kar poochunga ki aapki tabiyat ab kaisi hai.'
+          isEn
+            ? 'I have scheduled a check-in notification for tomorrow at 9 AM to ask how you are feeling.'
+            : 'Kal subah 9 baje main notification bhej kar poochunga ki aapki tabiyat ab kaisi hai.'
         ),
         action: 'SCHEDULE_CHECKIN',
         checkInTopic: topic,
@@ -138,7 +146,9 @@ export function routeIntent(
     return {
       intent: 'GENERAL',
       spokenResponse: applyMedicalGuardrails(
-        'Theek hai. Jab bhi zaroorat ho, mic dabakar baat karein.'
+        isEn
+          ? 'Okay. Tap the microphone whenever you need help.'
+          : 'Theek hai. Jab bhi zaroorat ho, mic dabakar baat karein.'
       ),
       action: 'NONE',
     };
@@ -152,7 +162,9 @@ export function routeIntent(
       return {
         intent: 'REMINDER',
         spokenResponse: applyMedicalGuardrails(
-          `Done! ${memory.lastScan.medicineName} ka daily reminder ${timeLabel || '9:00 AM'} ke liye save kar diya hai.`
+          isEn
+            ? `Done! I have set a daily reminder for ${memory.lastScan.medicineName} at ${timeLabel || '9:00 AM'}.`
+            : `Done! ${memory.lastScan.medicineName} ka daily reminder ${timeLabel || '9:00 AM'} ke liye save kar diya hai.`
         ),
         action: 'CREATE_REMINDER',
         reminderDraft: {
@@ -223,7 +235,11 @@ export function routeIntent(
   if (/\b(show reminders|my medicines|schedule|list)\b/i.test(lower)) {
     return {
       intent: 'REMINDER',
-      spokenResponse: applyMedicalGuardrails('Aapke aaj ke medicine reminders screen par hain.'),
+      spokenResponse: applyMedicalGuardrails(
+        isEn
+          ? 'Here are your medicine reminders for today.'
+          : 'Aapke aaj ke medicine reminders screen par hain.'
+      ),
       action: 'OPEN_REMINDERS',
     };
   }
@@ -321,7 +337,9 @@ export function routeIntent(
   return {
     intent: 'GENERAL',
     spokenResponse: applyMedicalGuardrails(
-      'Namaste! Aap apni tabiyat ke baare mein pooch sakte hain, dawai scan kar sakte hain, ya reminder set kar sakte hain.'
+      isEn
+        ? 'Hello! You can ask me about your symptoms, scan a medicine strip, or set a daily pill reminder.'
+        : 'Namaste! Aap apni tabiyat ke baare mein pooch sakte hain, dawai scan kar sakte hain, ya reminder set kar sakte hain.'
     ),
     action: 'NONE',
   };

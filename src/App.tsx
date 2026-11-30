@@ -416,20 +416,24 @@ export function App() {
                   <button
                     type="button"
                     onClick={() =>
-                      void orchestrator.processSimulatedSpeech('Haan, thoda hai')
+                      void orchestrator.processSimulatedSpeech(
+                        snap.language === 'en-IN' ? 'Yes, a little bit' : 'Haan, thoda hai'
+                      )
                     }
                     className="min-h-[52px] rounded-2xl bg-[#0B6E75] px-4 py-3 text-base font-bold text-white"
                   >
-                    Haan (Yes)
+                    {snap.language === 'en-IN' ? 'Yes' : 'Haan (Yes)'}
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      void orchestrator.processSimulatedSpeech('Nahi, aisa nahi hai')
+                      void orchestrator.processSimulatedSpeech(
+                        snap.language === 'en-IN' ? 'No, I do not' : 'Nahi, aisa nahi hai'
+                      )
                     }
                     className="min-h-[52px] rounded-2xl border-2 border-[#CBE0E2] bg-[#F4F9FA] px-4 py-3 text-base font-bold text-[#0F2426]"
                   >
-                    Nahi (No)
+                    {snap.language === 'en-IN' ? 'No' : 'Nahi (No)'}
                   </button>
                 </div>
               ) : (
@@ -447,7 +451,9 @@ export function App() {
                       type="button"
                       onClick={() =>
                         void orchestrator.processSimulatedSpeech(
-                          'Haan, kal ka check-in laga do'
+                          snap.language === 'en-IN'
+                            ? 'Yes, schedule a check-in for tomorrow'
+                            : 'Haan, kal ka check-in laga do'
                         )
                       }
                       className="min-h-[52px] w-full rounded-2xl bg-[#0B6E75] px-4 py-3 text-base font-bold text-white"
@@ -499,7 +505,7 @@ export function App() {
                   className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl bg-[#059669] px-4 py-3 text-base font-extrabold text-white"
                 >
                   <CheckCircle2 className="h-5 w-5" />
-                  Le li (Taken)
+                  {snap.language === 'en-IN' ? 'Taken' : 'Le li (Taken)'}
                 </button>
                 <button
                   type="button"
@@ -509,7 +515,7 @@ export function App() {
                   className="flex min-h-[58px] items-center justify-center gap-2 rounded-2xl border-2 border-[#0B6E75] bg-[#E6F4F5] px-4 py-3 text-base font-extrabold text-[#0B6E75]"
                 >
                   <Clock className="h-5 w-5" />
-                  10 min baad
+                  {snap.language === 'en-IN' ? '10 min later' : '10 min baad'}
                 </button>
               </div>
             </section>

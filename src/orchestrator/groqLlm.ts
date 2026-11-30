@@ -107,7 +107,15 @@ export async function runGroqLlmConversation(params: {
     ? `Active triage: chiefComplaint="${memory.triage.chiefComplaint}", questionsAsked=${memory.triage.questionsAsked}, completed=${memory.triage.completed}, awaitingCheckInConfirm=${memory.awaitingCheckInConfirm}`
     : 'No active triage session';
 
+  const languageRule =
+    language === 'en-IN'
+      ? 'STRICT LANGUAGE RULE: User selected PURE ENGLISH (en-IN). You MUST write spokenResponse, navigationHint, followUpQuestion, and homeCareGuidance in 100% pure, simple English ONLY. Do NOT use any Hindi or Hinglish words (never use "aap", "theek hai", "bukhaar", "khaansi", "goli", "garare", "shabaash", etc.).'
+      : language === 'hinglish'
+        ? 'LANGUAGE RULE: User selected Hinglish. Respond in warm, natural Hinglish (Roman Hindi + simple English).'
+        : `LANGUAGE RULE: User selected ${language}. Respond in ${language} cleanly and simply.`;
+
   const contextSummary = `User language preference: ${language}
+${languageRule}
 Current screen: ${currentScreen}
 ${triageStatus}
 Active dose alert: ${memory.activeDoseAlert ? memory.activeDoseAlert.medicineName : 'none'}

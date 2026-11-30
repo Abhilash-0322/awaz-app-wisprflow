@@ -242,9 +242,11 @@ export class VoiceOrchestrator {
     normalizedText: string,
     detectedLang: SupportedLanguage
   ): Promise<void> {
+    void detectedLang;
     this.memory.addTurn('user', cleanedText);
 
-    const activeLang = detectedLang || this.snapshot.language;
+    // Always honor the user's selected UI language preset
+    const activeLang = this.snapshot.language;
     const effectiveLlmKey =
       this.wisprConfig.llmApiKey.trim() ||
       this.wisprConfig.groqApiKey.trim() ||
@@ -338,7 +340,10 @@ export class VoiceOrchestrator {
       case 'OPEN_REMINDERS':
         nextScreen = 'reminders';
         navigationHint =
-          navigationHint || 'Tap Le li (Taken) or Test Push Alert on any reminder.';
+          navigationHint ||
+          (activeLang === 'en-IN'
+            ? 'Tap Taken or Test Push Alert on any reminder.'
+            : 'Tap Le li (Taken) or Test Push Alert on any reminder.');
         break;
       case 'OPEN_CAREGIVER':
         nextScreen = 'caregiver';
@@ -368,10 +373,13 @@ export class VoiceOrchestrator {
         }
         break;
       case 'SCHEDULE_CHECKIN': {
+        const isEn = activeLang === 'en-IN';
         const checkIn: ReminderItem = {
           id: `checkin-${Date.now()}`,
           title: 'Next-Day Symptom Check-in',
-          medicineName: 'Aapki khaansi ab kaisi hai?',
+          medicineName: isEn
+            ? 'How are your symptoms feeling today?'
+            : 'Aapki khaansi ab kaisi hai?',
           dosageNote: `Follow-up for ${decision.checkInTopic || 'symptoms'}`,
           time24: '09:00',
           timeLabel: 'Tomorrow 9:00 AM',
@@ -465,10 +473,15 @@ export class VoiceOrchestrator {
     };
     await saveReminder(updated);
     this.memory.activeDoseAlert = updated;
+    const isEn = this.snapshot.language === 'en-IN';
     const spoken =
       reminder.type === 'checkin'
-        ? 'Aapki khaansi ab kaisi hai?'
-        : `${reminder.title} ka time ho gaya hai.`;
+        ? isEn
+          ? 'How are your symptoms feeling today?'
+          : 'Aapki khaansi ab kaisi hai?'
+        : isEn
+          ? `It is time for your ${reminder.title}.`
+          : `${reminder.title} ka time ho gaya hai.`;
 
     await triggerReminderNotification(updated, spoken);
     this.emit({
@@ -501,7 +514,10 @@ export class VoiceOrchestrator {
     this.memory.activeDoseAlert = null;
     this.onRemindersUpdated?.();
     if (!silent) {
-      const msg = `Shabaash! ${reminder.title} taken mark kar diya hai.`;
+      const msg =
+        this.snapshot.language === 'en-IN'
+          ? `Great! Marked ${reminder.title} as taken.`
+          : `Shabaash! ${reminder.title} taken mark kar diya hai.`;
       this.emit({
         screen: 'reminders',
         activeDoseAlert: null,
@@ -531,7 +547,10 @@ export class VoiceOrchestrator {
     this.memory.activeDoseAlert = null;
     this.onRemindersUpdated?.();
     if (!silent) {
-      const msg = 'Theek hai, 10 minute baad phir yaad dilaunga.';
+      const msg =
+        this.snapshot.language === 'en-IN'
+          ? 'Okay, I will remind you again in 10 minutes.'
+          : 'Theek hai, 10 minute baad phir yaad dilaunga.';
       this.emit({
         screen: 'reminders',
         activeDoseAlert: null,
