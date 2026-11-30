@@ -32,7 +32,7 @@ export class VoiceOrchestrator {
   private snapshot: OrchestratorSnapshot = {
     state: 'Idle',
     screen: 'home',
-    language: 'hinglish',
+    language: 'en-IN',
     lastUserTranscript: '',
     lastCleanedTranscript: '',
     lastSpokenResponse: FIRST_LAUNCH_GREETING,

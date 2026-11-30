@@ -49,9 +49,9 @@ import { VoiceDemoBar } from './ui/VoiceDemoBar';
 import { UI_STRINGS } from './ui/i18n';
 
 const LANGUAGES: Array<{ code: SupportedLanguage; label: string }> = [
+  { code: 'en-IN', label: 'English' },
   { code: 'hinglish', label: 'Hinglish' },
   { code: 'hi-IN', label: 'हिन्दी' },
-  { code: 'en-IN', label: 'English' },
   { code: 'bn-IN', label: 'বাংলা' },
   { code: 'ta-IN', label: 'தமிழ்' },
   { code: 'mr-IN', label: 'मराठी' },
@@ -70,9 +70,9 @@ export function App() {
   );
   const [greeted, setGreeted] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const t = UI_STRINGS[snap.language] || UI_STRINGS.hinglish;
+  const t = UI_STRINGS[snap.language] || UI_STRINGS['en-IN'];
   const activeLangLabel =
-    LANGUAGES.find((l) => l.code === snap.language)?.label || 'Hinglish';
+    LANGUAGES.find((l) => l.code === snap.language)?.label || 'English';
 
   const refreshData = async () => {
     const [rems, logs] = await Promise.all([getReminders(), getCaregiverLogs()]);

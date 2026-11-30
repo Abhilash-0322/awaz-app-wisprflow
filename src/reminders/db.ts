@@ -12,7 +12,7 @@ const STORES = {
 export const DEFAULT_PROFILE: UserProfile = {
   name: 'Ramesh Ji',
   ageGroup: '55+',
-  preferredLanguage: 'hinglish',
+  preferredLanguage: 'en-IN',
   doctorName: 'Dr. Sharma (Apollo Clinic)',
   doctorPhone: '+919876543210',
   emergencyContactName: 'Priya (Daughter)',

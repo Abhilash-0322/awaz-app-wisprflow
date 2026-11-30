@@ -10,7 +10,7 @@ interface MicButtonProps {
 }
 
 export function MicButton({ state, language, noiseDb, onClick }: MicButtonProps) {
-  const t = UI_STRINGS[language] || UI_STRINGS.hinglish;
+  const t = UI_STRINGS[language] || UI_STRINGS['en-IN'];
   const isListening = state === 'Listening';
   const isProcessing = state === 'Processing';
   const isSpeaking = state === 'Speaking';
