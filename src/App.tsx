@@ -6,8 +6,10 @@ import {
   Globe,
   HeartPulse,
   Mic,
+  Moon,
   PhoneCall,
   Settings,
+  Sun,
   Volume2,
   X,
 } from 'lucide-react';
@@ -70,6 +72,10 @@ export function App() {
   );
   const [greeted, setGreeted] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('awaaz_theme') === 'dark';
+  });
   const t = UI_STRINGS[snap.language] || UI_STRINGS['en-IN'];
   const activeLangLabel =
     LANGUAGES.find((l) => l.code === snap.language)?.label || 'English';
@@ -79,6 +85,11 @@ export function App() {
     setReminders(rems);
     setCaregiverLogs(logs);
   };
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('awaaz_theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   useEffect(() => {
     const unsub = orchestrator.subscribe(setSnap);
@@ -243,6 +254,19 @@ export function App() {
                 <PhoneCall className="h-4 w-4" />
                 108
               </a>
+              <button
+                type="button"
+                onClick={() => setDarkMode((d) => !d)}
+                aria-label={darkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                title={darkMode ? 'Light Mode' : 'Dark Mode'}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#CBE0E2] bg-[#F4F9FA] text-[#0F2426]"
+              >
+                {darkMode ? (
+                  <Sun className="h-5 w-5 text-[#F59E0B]" />
+                ) : (
+                  <Moon className="h-5 w-5" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() =>
