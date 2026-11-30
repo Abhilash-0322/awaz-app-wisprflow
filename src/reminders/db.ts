@@ -12,7 +12,7 @@ const STORES = {
 export const DEFAULT_PROFILE: UserProfile = {
   name: 'Ramesh Ji',
   ageGroup: '55+',
-  preferredLanguage: 'hinglish',
+  preferredLanguage: 'en-IN',
   doctorName: 'Dr. Sharma (Apollo Clinic)',
   doctorPhone: '+919876543210',
   emergencyContactName: 'Priya (Daughter)',
@@ -25,6 +25,8 @@ export const DEFAULT_WISPR_CONFIG: WisprConfig = {
   endpoint: 'https://platform-api.wisprflow.ai/api/v1/dash/api',
   useWebSocket: false,
   groqApiKey: (import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '',
+  geminiApiKey: (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) || '',
+  ttsMode: 'auto_3tier',
   llmApiKey: '',
   llmEndpoint: 'https://api.groq.com/openai/v1/chat/completions',
   llmModel: 'openai/gpt-oss-120b',
@@ -183,6 +185,8 @@ export async function getWisprConfig(): Promise<WisprConfig> {
       ...DEFAULT_WISPR_CONFIG,
       ...saved,
       groqApiKey: saved?.groqApiKey || DEFAULT_WISPR_CONFIG.groqApiKey,
+      geminiApiKey: saved?.geminiApiKey || DEFAULT_WISPR_CONFIG.geminiApiKey,
+      ttsMode: saved?.ttsMode || 'auto_3tier',
     };
   } catch {
     return DEFAULT_WISPR_CONFIG;

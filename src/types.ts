@@ -89,6 +89,7 @@ export interface MedicineScanResult {
   confidence: number;
   spokenSummary: string;
   suggestedTime?: string;
+  ocrSource?: 'gemini-live-vision' | 'tesseract-fallback' | 'preset-demo';
 }
 
 export interface ReminderItem {
@@ -129,11 +130,15 @@ export interface UserProfile {
   firstLaunchDone: boolean;
 }
 
+export type TtsMode = 'auto_3tier' | 'browser_only';
+
 export interface WisprConfig {
   apiKey: string;
   endpoint: string;
   useWebSocket: boolean;
   groqApiKey: string;
+  geminiApiKey: string;
+  ttsMode?: TtsMode;
   llmApiKey: string;
   llmEndpoint: string;
   llmModel: string;
@@ -158,6 +163,6 @@ export interface OrchestratorSnapshot {
   emergencyReason: string | null;
   navigationHint?: string;
   llmActive?: boolean;
-  ttsEngine?: 'groq-orpheus' | 'web-speech';
+  ttsEngine?: 'gemini-live-tts' | 'groq-orpheus' | 'web-speech';
   ttsNote?: string;
 }

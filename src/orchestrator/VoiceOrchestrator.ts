@@ -32,7 +32,7 @@ export class VoiceOrchestrator {
   private snapshot: OrchestratorSnapshot = {
     state: 'Idle',
     screen: 'home',
-    language: 'hinglish',
+    language: 'en-IN',
     lastUserTranscript: '',
     lastCleanedTranscript: '',
     lastSpokenResponse: FIRST_LAUNCH_GREETING,
@@ -242,31 +242,22 @@ export class VoiceOrchestrator {
     normalizedText: string,
     detectedLang: SupportedLanguage
   ): Promise<void> {
+    void detectedLang;
     this.memory.addTurn('user', cleanedText);
 
-    const activeLang = detectedLang || this.snapshot.language;
+    // Always honor the user's selected UI language preset
+    const activeLang = this.snapshot.language;
     const effectiveLlmKey =
       this.wisprConfig.llmApiKey.trim() ||
       this.wisprConfig.groqApiKey.trim() ||
       ((import.meta.env.VITE_GROQ_API_KEY as string | undefined) || '').trim();
 
-    let decision = routeIntent(
-      cleanedText,
-      normalizedText,
-      activeLang,
-      this.memory
-    );
+    let decision: ReturnType<typeof routeIntent> | null = null;
     let navigationHint: string | undefined;
     let llmActive = false;
 
-    // Use Groq LLM (openai/gpt-oss-120b) for natural conversation & smart navigation
-    // when not inside a strict multi-turn triage or dose-response confirmation
-    if (
-      effectiveLlmKey &&
-      !this.memory.triage?.active &&
-      !this.memory.awaitingCheckInConfirm &&
-      !this.memory.awaitingScanReminderConfirm
-    ) {
+    // Try Groq LLM (openai/gpt-oss-120b) first for dynamic triage, conversation & navigation
+    if (effectiveLlmKey && !this.memory.awaitingScanReminderConfirm) {
       const reminders = await getReminders();
       const llmRes = await runGroqLlmConversation({
         rawText: cleanedText,
@@ -283,7 +274,52 @@ export class VoiceOrchestrator {
         decision = llmRes.decision;
         navigationHint = llmRes.navigationHint;
         llmActive = llmRes.usedLlm;
+
+        if (llmRes.triage) {
+          if (llmRes.triage.stage === 'followup') {
+            const prevCount = this.memory.triage?.questionsAsked ?? 0;
+            this.memory.triage = {
+              active: true,
+              chiefComplaint: llmRes.triage.chiefComplaint || cleanedText,
+              symptomCategory: 'Guided',
+              questionsAsked: prevCount + 1,
+              maxQuestions: 2,
+              answers: this.memory.triage?.answers || [],
+              currentQuestion:
+                llmRes.triage.followUpQuestion || decision.spokenResponse,
+              completed: false,
+            };
+          } else if (llmRes.triage.stage === 'guidance') {
+            this.memory.triage = {
+              active: false,
+              chiefComplaint:
+                llmRes.triage.chiefComplaint ||
+                this.memory.triage?.chiefComplaint ||
+                cleanedText,
+              symptomCategory: 'Guided',
+              questionsAsked: this.memory.triage?.questionsAsked ?? 2,
+              maxQuestions: 2,
+              answers: this.memory.triage?.answers || [],
+              guidance: llmRes.triage.homeCareGuidance || [],
+              completed: true,
+              offerCheckIn: llmRes.triage.offerCheckIn ?? true,
+            };
+            this.memory.awaitingCheckInConfirm =
+              llmRes.triage.offerCheckIn ?? true;
+          } else if (llmRes.triage.stage === 'checkin_scheduled') {
+            this.memory.clearTriage();
+          }
+        }
       }
+    }
+
+    if (!decision) {
+      decision = routeIntent(
+        cleanedText,
+        normalizedText,
+        activeLang,
+        this.memory
+      );
     }
 
     this.memory.addTurn('assistant', decision.spokenResponse);
@@ -304,7 +340,10 @@ export class VoiceOrchestrator {
       case 'OPEN_REMINDERS':
         nextScreen = 'reminders';
         navigationHint =
-          navigationHint || 'Tap Le li (Taken) or Test Push Alert on any reminder.';
+          navigationHint ||
+          (activeLang === 'en-IN'
+            ? 'Tap Taken or Test Push Alert on any reminder.'
+            : 'Tap Le li (Taken) or Test Push Alert on any reminder.');
         break;
       case 'OPEN_CAREGIVER':
         nextScreen = 'caregiver';
@@ -334,10 +373,13 @@ export class VoiceOrchestrator {
         }
         break;
       case 'SCHEDULE_CHECKIN': {
+        const isEn = activeLang === 'en-IN';
         const checkIn: ReminderItem = {
           id: `checkin-${Date.now()}`,
           title: 'Next-Day Symptom Check-in',
-          medicineName: 'Aapki khaansi ab kaisi hai?',
+          medicineName: isEn
+            ? 'How are your symptoms feeling today?'
+            : 'Aapki khaansi ab kaisi hai?',
           dosageNote: `Follow-up for ${decision.checkInTopic || 'symptoms'}`,
           time24: '09:00',
           timeLabel: 'Tomorrow 9:00 AM',
@@ -431,10 +473,15 @@ export class VoiceOrchestrator {
     };
     await saveReminder(updated);
     this.memory.activeDoseAlert = updated;
+    const isEn = this.snapshot.language === 'en-IN';
     const spoken =
       reminder.type === 'checkin'
-        ? 'Aapki khaansi ab kaisi hai?'
-        : `${reminder.title} ka time ho gaya hai.`;
+        ? isEn
+          ? 'How are your symptoms feeling today?'
+          : 'Aapki khaansi ab kaisi hai?'
+        : isEn
+          ? `It is time for your ${reminder.title}.`
+          : `${reminder.title} ka time ho gaya hai.`;
 
     await triggerReminderNotification(updated, spoken);
     this.emit({
@@ -467,7 +514,10 @@ export class VoiceOrchestrator {
     this.memory.activeDoseAlert = null;
     this.onRemindersUpdated?.();
     if (!silent) {
-      const msg = `Shabaash! ${reminder.title} taken mark kar diya hai.`;
+      const msg =
+        this.snapshot.language === 'en-IN'
+          ? `Great! Marked ${reminder.title} as taken.`
+          : `Shabaash! ${reminder.title} taken mark kar diya hai.`;
       this.emit({
         screen: 'reminders',
         activeDoseAlert: null,
@@ -497,7 +547,10 @@ export class VoiceOrchestrator {
     this.memory.activeDoseAlert = null;
     this.onRemindersUpdated?.();
     if (!silent) {
-      const msg = 'Theek hai, 10 minute baad phir yaad dilaunga.';
+      const msg =
+        this.snapshot.language === 'en-IN'
+          ? 'Okay, I will remind you again in 10 minutes.'
+          : 'Theek hai, 10 minute baad phir yaad dilaunga.';
       this.emit({
         screen: 'reminders',
         activeDoseAlert: null,
@@ -548,7 +601,9 @@ export class VoiceOrchestrator {
       this.wisprConfig.groqApiKey,
       (ttsEngine, ttsNote) => {
         this.emit({ ttsEngine, ttsNote });
-      }
+      },
+      this.wisprConfig.geminiApiKey,
+      this.wisprConfig.ttsMode || 'auto_3tier'
     );
   }
 }

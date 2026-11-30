@@ -18,6 +18,65 @@
   }
 }
 
+/* High-contrast Clinical Dark Mode */
+html.dark body {
+  background-color: #071113;
+  color: #EAF4F5;
+}
+
+html.dark .bg-\[\#E7F0F2\] {
+  background-color: #071113 !important;
+}
+
+html.dark .bg-\[\#F4F9FA\] {
+  background-color: #0C191C !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/90 {
+  background-color: #132529 !important;
+}
+
+html.dark .bg-\[\#EDF4F5\] {
+  background-color: #1A3136 !important;
+}
+
+html.dark .bg-\[\#E6F4F5\] {
+  background-color: #12363B !important;
+}
+
+html.dark .bg-\[\#FFFBEB\] {
+  background-color: #2A2110 !important;
+}
+
+html.dark .bg-\[\#FEF2F2\] {
+  background-color: #2B1113 !important;
+}
+
+html.dark .border-\[\#CBE0E2\],
+html.dark .border-\[\#E2EEF0\],
+html.dark .border-\[\#EDF4F5\] {
+  border-color: #244147 !important;
+}
+
+html.dark .text-\[\#0F2426\] {
+  color: #ECF6F7 !important;
+}
+
+html.dark .text-\[\#4A6B6E\],
+html.dark .text-\[\#355558\] {
+  color: #9BC0C4 !important;
+}
+
+html.dark .text-\[\#0B6E75\] {
+  color: #38D0D8 !important;
+}
+
+html.dark input {
+  background-color: #0C191C !important;
+  color: #ECF6F7 !important;
+}
+
 @keyframes micPulseIdle {
   0%, 100% {
     transform: scale(1);

@@ -4,17 +4,26 @@ import type { MedicineScanResult } from '../types';
 import { getPresetMedicineScan, runMedicineOcr } from '../vision/medicineOcr';
 
 interface ScannerScreenProps {
+  geminiApiKey?: string;
   onScanComplete: (result: MedicineScanResult) => void;
   onClose: () => void;
 }
 
-export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
+export function ScannerScreen({
+  geminiApiKey,
+  onScanComplete,
+  onClose,
+}: ScannerScreenProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const hasGeminiVision = Boolean(
+    (geminiApiKey ?? '').trim() ||
+      ((import.meta.env.VITE_GEMINI_API_KEY as string | undefined) || '').trim()
+  );
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -61,7 +70,7 @@ export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
       canvas.height = video.videoHeight || 480;
       const ctx = canvas.getContext('2d');
       ctx?.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const result = await runMedicineOcr(canvas);
+      const result = await runMedicineOcr(canvas, geminiApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
@@ -73,7 +82,7 @@ export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
     if (!file) return;
     setScanning(true);
     try {
-      const result = await runMedicineOcr(file);
+      const result = await runMedicineOcr(file, geminiApiKey);
       onScanComplete(result);
     } finally {
       setScanning(false);
@@ -90,6 +99,17 @@ export function ScannerScreen({ onScanComplete, onClose }: ScannerScreenProps) {
           <p className="text-xs font-medium text-[#4A6B6E]">
             Hold the medicine strip steady in good light
           </p>
+          <span
+            className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+              hasGeminiVision
+                ? 'bg-[#D1FAE5] text-[#065F46]'
+                : 'bg-[#FEF3C7] text-[#92400E]'
+            }`}
+          >
+            {hasGeminiVision
+              ? 'Vision Pipeline: Main (Gemini 3.8 Live)'
+              : 'Vision Pipeline: Fallback (Tesseract.js Local)'}
+          </span>
         </div>
         <button
           type="button"
