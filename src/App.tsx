@@ -146,11 +146,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E7F0F2] flex justify-center">
-      <div className="flex min-h-screen w-full max-w-[440px] flex-col bg-[#F4F9FA] shadow-2xl">
+    <div className="min-h-screen bg-[#E7F0F2] flex justify-center md:p-4 lg:p-6">
+      <div className="flex min-h-screen md:min-h-[calc(100vh-3rem)] w-full max-w-[440px] md:max-w-5xl lg:max-w-6xl flex-col bg-[#F4F9FA] shadow-2xl md:rounded-3xl md:overflow-hidden md:border md:border-[#CBE0E2]">
         {/* Apollo-inspired Clinical Header */}
-        <header className="sticky top-0 z-20 border-b border-[#CBE0E2] bg-white px-4 py-3">
-          <div className="flex items-center justify-between">
+        <header className="sticky top-0 z-20 border-b border-[#CBE0E2] bg-white px-4 py-3 md:px-6">
+          <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#0B6E75] text-white shadow-sm">
                 <HeartPulse className="h-6 w-6" />
@@ -173,6 +173,48 @@ export function App() {
                 </p>
               </div>
             </div>
+
+            {/* Desktop Horizontal Navigation */}
+            <nav className="hidden md:flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => orchestrator.navigateScreen('home')}
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                  snap.screen === 'home'
+                    ? 'bg-[#0B6E75] text-white'
+                    : 'bg-[#F4F9FA] text-[#355558] hover:bg-[#E6F4F5]'
+                }`}
+              >
+                <Mic className="h-4 w-4" />
+                Voice Home
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void orchestrator.processSimulatedSpeech('Scan my medicine')
+                }
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                  snap.screen === 'scanner' || snap.screen === 'medicine_result'
+                    ? 'bg-[#0B6E75] text-white'
+                    : 'bg-[#F4F9FA] text-[#355558] hover:bg-[#E6F4F5]'
+                }`}
+              >
+                <Camera className="h-4 w-4" />
+                Scan Rx
+              </button>
+              <button
+                type="button"
+                onClick={() => orchestrator.navigateScreen('reminders')}
+                className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                  snap.screen === 'reminders' || snap.screen === 'dose_alert'
+                    ? 'bg-[#0B6E75] text-white'
+                    : 'bg-[#F4F9FA] text-[#355558] hover:bg-[#E6F4F5]'
+                }`}
+              >
+                <Bell className="h-4 w-4" />
+                Reminders ({reminders.length})
+              </button>
+            </nav>
 
             <div className="flex items-center gap-1.5">
               <a
@@ -220,90 +262,107 @@ export function App() {
           </div>
         </header>
 
-        {/* Main Content Area */}
-        <main className="flex-1 space-y-4 px-4 py-4 pb-24">
-          {/* First Launch Tap-to-Greet Banner */}
-          {!greeted && (
-            <button
-              type="button"
-              onClick={handleFirstInteractionGreeting}
-              className="flex w-full items-center justify-between rounded-2xl border-2 border-[#0B6E75] bg-[#E6F4F5] px-4 py-3 text-left shadow-sm"
-            >
-              <div>
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B6E75]">
-                  First Launch Greeting
-                </p>
-                <p className="text-sm font-bold text-[#0F2426]">
-                  Tap to hear Awaaz Health introduce itself
-                </p>
-              </div>
-              <Volume2 className="h-6 w-6 shrink-0 text-[#0B6E75]" />
-            </button>
-          )}
-
-          {/* Spoken Response Card */}
-          <div className="rounded-3xl border border-[#CBE0E2] bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
-                  Awaaz Health Says
-                </span>
-                {snap.llmActive && (
-                  <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
-                    GPT-OSS-120B
-                  </span>
-                )}
-              </div>
+        {/* Main Content Area: Vertical on Mobile, Landscape 2-Column on PC */}
+        <main className="flex-1 px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {/* Left Column: Voice Command Center */}
+          <div className="space-y-4 lg:col-span-5 lg:sticky lg:top-28">
+            {/* First Launch Tap-to-Greet Banner */}
+            {!greeted && (
               <button
                 type="button"
-                onClick={() => orchestrator.replayLastAudio()}
-                className="flex items-center gap-1 rounded-full bg-[#E6F4F5] px-2.5 py-1 text-xs font-bold text-[#0B6E75]"
+                onClick={handleFirstInteractionGreeting}
+                className="flex w-full items-center justify-between rounded-2xl border-2 border-[#0B6E75] bg-[#E6F4F5] px-4 py-3 text-left shadow-sm"
               >
-                <Volume2 className="h-3.5 w-3.5" />
-                Replay
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B6E75]">
+                    First Launch Greeting
+                  </p>
+                  <p className="text-sm font-bold text-[#0F2426]">
+                    Tap to hear Awaaz Health introduce itself
+                  </p>
+                </div>
+                <Volume2 className="h-6 w-6 shrink-0 text-[#0B6E75]" />
               </button>
+            )}
+
+            {/* Spoken Response Card */}
+            <div className="rounded-3xl border border-[#CBE0E2] bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B6E75]">
+                    Awaaz Health Says
+                  </span>
+                  {snap.llmActive && (
+                    <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
+                      GPT-OSS-120B
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => orchestrator.replayLastAudio()}
+                  className="flex items-center gap-1 rounded-full bg-[#E6F4F5] px-2.5 py-1 text-xs font-bold text-[#0B6E75]"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  Replay
+                </button>
+              </div>
+              <p className="mt-1.5 text-lg font-bold leading-snug text-[#0F2426]">
+                {snap.lastSpokenResponse || FIRST_LAUNCH_GREETING}
+              </p>
+              {snap.navigationHint && (
+                <p className="mt-2 rounded-xl bg-[#E6F4F5] px-3 py-1.5 text-xs font-bold text-[#0B6E75]">
+                  Next: {snap.navigationHint}
+                </p>
+              )}
+              {snap.lastUserTranscript && (
+                <p className="mt-2 border-t border-[#EDF4F5] pt-2 text-xs font-medium text-[#4A6B6E]">
+                  You said: "{snap.lastUserTranscript}"
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#EDF4F5] pt-2 text-[10px] font-bold">
+                <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
+                  STT: {snap.lastSource}
+                </span>
+                <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
+                  LLM: {snap.llmActive ? 'gpt-oss-120b' : 'local'}
+                </span>
+                <span
+                  className={`rounded-md px-2 py-0.5 ${
+                    snap.ttsEngine === 'groq-orpheus'
+                      ? 'bg-[#D1FAE5] text-[#065F46]'
+                      : 'bg-[#FEF3C7] text-[#92400E]'
+                  }`}
+                >
+                  TTS: {snap.ttsEngine || 'web-speech'}
+                  {snap.ttsNote ? ` (${snap.ttsNote})` : ''}
+                </span>
+              </div>
             </div>
-            <p className="mt-1.5 text-lg font-bold leading-snug text-[#0F2426]">
-              {snap.lastSpokenResponse || FIRST_LAUNCH_GREETING}
-            </p>
-            {snap.navigationHint && (
-              <p className="mt-2 rounded-xl bg-[#E6F4F5] px-3 py-1.5 text-xs font-bold text-[#0B6E75]">
-                Next: {snap.navigationHint}
-              </p>
-            )}
-            {snap.lastUserTranscript && (
-              <p className="mt-2 border-t border-[#EDF4F5] pt-2 text-xs font-medium text-[#4A6B6E]">
-                You said: "{snap.lastUserTranscript}"
-              </p>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#EDF4F5] pt-2 text-[10px] font-bold">
-              <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
-                STT: {snap.lastSource}
-              </span>
-              <span className="rounded-md bg-[#EDF4F5] px-2 py-0.5 text-[#355558]">
-                LLM: {snap.llmActive ? 'gpt-oss-120b' : 'local'}
-              </span>
-              <span
-                className={`rounded-md px-2 py-0.5 ${
-                  snap.ttsEngine === 'groq-orpheus'
-                    ? 'bg-[#D1FAE5] text-[#065F46]'
-                    : 'bg-[#FEF3C7] text-[#92400E]'
-                }`}
-              >
-                TTS: {snap.ttsEngine || 'web-speech'}
-                {snap.ttsNote ? ` (${snap.ttsNote})` : ''}
-              </span>
+
+            {/* Central 120px Pulsing Mic Button */}
+            <div className="flex justify-center py-1 lg:rounded-3xl lg:border lg:border-[#CBE0E2] lg:bg-white lg:p-5 lg:shadow-sm">
+              <MicButton
+                state={snap.state}
+                noiseDb={snap.noiseFloorDb}
+                onClick={handleMicPress}
+              />
+            </div>
+
+            {/* Desktop Demo Bar placement */}
+            <div className="hidden lg:block">
+              <VoiceDemoBar
+                snapshot={snap}
+                onRunScenario={(text, opts) => {
+                  if (!greeted) setGreeted(true);
+                  void orchestrator.processSimulatedSpeech(text, opts);
+                }}
+              />
             </div>
           </div>
 
-          {/* Central 120px Pulsing Mic Button */}
-          <div className="flex justify-center py-1">
-            <MicButton
-              state={snap.state}
-              noiseDb={snap.noiseFloorDb}
-              onClick={handleMicPress}
-            />
-          </div>
+          {/* Right Column: Dynamic Clinical Workspace */}
+          <div className="mt-4 space-y-4 lg:mt-0 lg:col-span-7">
 
           {/* Dynamic Voice-Triggered Screen States */}
           {snap.screen === 'emergency' && (
@@ -489,59 +548,98 @@ export function App() {
 
           {/* Quick Home Action Cards when on Home screen */}
           {snap.screen === 'home' && (
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  void orchestrator.processSimulatedSpeech('Scan my medicine')
-                }
-                className="flex min-h-[84px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
-              >
-                <Camera className="h-6 w-6 text-[#0B6E75]" />
-                <div>
-                  <p className="text-sm font-extrabold text-[#0F2426]">
-                    Scan Medicine
-                  </p>
-                  <p className="text-xs font-medium text-[#4A6B6E]">
-                    Read strip or Rx
-                  </p>
-                </div>
-              </button>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void orchestrator.processSimulatedSpeech('Scan my medicine')
+                  }
+                  className="flex min-h-[96px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
+                >
+                  <Camera className="h-6 w-6 text-[#0B6E75]" />
+                  <div>
+                    <p className="text-sm font-extrabold text-[#0F2426]">
+                      Scan Medicine
+                    </p>
+                    <p className="text-xs font-medium text-[#4A6B6E]">
+                      Read strip or Rx
+                    </p>
+                  </div>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => orchestrator.navigateScreen('reminders')}
-                className="flex min-h-[84px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
-              >
-                <Bell className="h-6 w-6 text-[#D97706]" />
-                <div>
-                  <p className="text-sm font-extrabold text-[#0F2426]">
-                    Reminders ({reminders.length})
-                  </p>
-                  <p className="text-xs font-medium text-[#4A6B6E]">
-                    Doses & check-ins
-                  </p>
+                <button
+                  type="button"
+                  onClick={() => orchestrator.navigateScreen('reminders')}
+                  className="flex min-h-[96px] flex-col items-start justify-between rounded-3xl border border-[#CBE0E2] bg-white p-4 text-left shadow-sm hover:border-[#0B6E75]"
+                >
+                  <Bell className="h-6 w-6 text-[#D97706]" />
+                  <div>
+                    <p className="text-sm font-extrabold text-[#0F2426]">
+                      Reminders ({reminders.length})
+                    </p>
+                    <p className="text-xs font-medium text-[#4A6B6E]">
+                      Doses & check-ins
+                    </p>
+                  </div>
+                </button>
+              </div>
+
+              {/* Desktop Landscape Schedule Preview */}
+              <div className="hidden lg:block rounded-3xl border border-[#CBE0E2] bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between pb-3">
+                  <h2 className="text-base font-extrabold text-[#0F2426]">
+                    Today's Medicine Schedule
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => orchestrator.navigateScreen('reminders')}
+                    className="text-xs font-bold text-[#0B6E75] hover:underline"
+                  >
+                    Manage All →
+                  </button>
                 </div>
-              </button>
+                <div className="grid grid-cols-2 gap-3">
+                  {reminders.slice(0, 4).map((rem) => (
+                    <div
+                      key={rem.id}
+                      className="rounded-2xl border border-[#E2EEF0] bg-[#F4F9FA] p-3.5"
+                    >
+                      <span className="rounded-full bg-[#E6F4F5] px-2.5 py-0.5 text-[11px] font-bold text-[#0B6E75]">
+                        {rem.timeLabel}
+                      </span>
+                      <p className="mt-1.5 text-sm font-extrabold text-[#0F2426]">
+                        {rem.medicineName}
+                      </p>
+                      <p className="text-xs font-medium text-[#4A6B6E]">
+                        {rem.dosageNote}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
-          {/* Wispr Flow Pipeline & Quick Voice Demos */}
-          <VoiceDemoBar
-            snapshot={snap}
-            onRunScenario={(text, opts) => {
-              if (!greeted) setGreeted(true);
-              void orchestrator.processSimulatedSpeech(text, opts);
-            }}
-          />
+          {/* Mobile Demo Bar placement */}
+          <div className="lg:hidden">
+            <VoiceDemoBar
+              snapshot={snap}
+              onRunScenario={(text, opts) => {
+                if (!greeted) setGreeted(true);
+                void orchestrator.processSimulatedSpeech(text, opts);
+              }}
+            />
+          </div>
 
           <p className="text-center text-[11px] font-medium text-[#4A6B6E]">
             Guidance only — not a medical diagnosis or prescription.
           </p>
+          </div>
         </main>
 
-        {/* Bottom Navigation Bar */}
-        <nav className="fixed bottom-0 z-20 flex w-full max-w-[440px] border-t border-[#CBE0E2] bg-white px-4 py-2">
+        {/* Bottom Navigation Bar (Mobile only) */}
+        <nav className="fixed bottom-0 z-20 flex w-full max-w-[440px] border-t border-[#CBE0E2] bg-white px-4 py-2 md:hidden">
           <button
             type="button"
             onClick={() => orchestrator.navigateScreen('home')}
