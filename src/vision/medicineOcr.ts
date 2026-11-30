@@ -163,7 +163,61 @@ function parseGeminiLiveTranscript(transcript: string): MedicineScanResult {
     };
   }
 
-  // Case 2: It IS a medicine/prescription, but blurry or illegible
+  // Case 2: Medicine container/strip/pouch/box seen with partial spelling or guess
+  const partialMatch = clean.match(/PARTIAL_MEDICINE:\s*([^|\n]+)/i);
+  if (partialMatch) {
+    const seenObject = partialMatch[1].trim();
+    const partialText = clean.match(/PARTIAL_TEXT:\s*([^|\n]+)/i)?.[1]?.trim();
+    const possible = clean.match(/POSSIBLE_MATCH:\s*([^|\n]+)/i)?.[1]?.trim();
+
+    const textPart = partialText ? ` and I can read "${partialText}"` : '';
+    const guessPart = possible ? ` It looks like it might be ${possible}.` : '';
+    const spoken = enforceShortSpokenSentences(
+      `I can see ${seenObject}${textPart}.${guessPart} Please confirm the exact name and dosage with your pharmacist or doctor.`
+    );
+
+    return {
+      id: `scan-${Date.now()}`,
+      timestamp: Date.now(),
+      legible: false,
+      medicineName: possible
+        ? `Possible: ${possible}`
+        : `Seen: ${seenObject}`,
+      purpose: partialText
+        ? `Visible text: "${partialText}"`
+        : `Detected ${seenObject} (partial label)`,
+      dosageInstruction:
+        'Full label is not clear enough to confirm dosage. Please check with your pharmacist or doctor.',
+      rawOcrText: clean,
+      confidence: 60,
+      spokenSummary: spoken,
+      ocrSource: 'gemini-live-vision',
+    };
+  }
+
+  // Case 3: Medicine strip/bottle/pouch/box seen, but no text readable
+  const noTextMatch = clean.match(/NO_TEXT_MEDICINE:\s*([^|\n]+)/i);
+  if (noTextMatch) {
+    const seenObject = noTextMatch[1].trim();
+    const spoken = enforceShortSpokenSentences(
+      `I can see ${seenObject}, but I cannot read the medicine name or details on it. Please hold it closer in good light or confirm with your pharmacist.`
+    );
+    return {
+      id: `scan-${Date.now()}`,
+      timestamp: Date.now(),
+      legible: false,
+      medicineName: `Medicine Seen (${seenObject})`,
+      purpose: 'Label text not readable',
+      dosageInstruction:
+        'Could not read the name or dosage. Please hold it steady in brighter light or ask your pharmacist.',
+      rawOcrText: clean,
+      confidence: 45,
+      spokenSummary: spoken,
+      ocrSource: 'gemini-live-vision',
+    };
+  }
+
+  // Case 4: Generic unclear fallback
   if (!clean || /\b(unclear|illegible|blurry|cannot read|can't read)\b/i.test(clean)) {
     return {
       id: `scan-${Date.now()}`,
@@ -180,6 +234,7 @@ function parseGeminiLiveTranscript(transcript: string): MedicineScanResult {
     };
   }
 
+  // Case 5: Fully readable medicine or prescription
   const medMatch = clean.match(/MEDICINE:\s*([^|.\n]+)/i);
   const purposeMatch = clean.match(/PURPOSE:\s*([^|.\n]+)/i);
   const dosageMatch = clean.match(/DOSAGE:\s*([^|\n]+)/i);
@@ -251,13 +306,20 @@ function runGeminiLiveVision(
             systemInstruction: {
               parts: [
                 {
-                  text: `You are a medicine strip and prescription reader for elderly Indian patients.
-1. If the photo is NOT a medicine strip, bottle, or prescription (e.g. a person, cup, book, wall, phone), respond ONLY with:
-NOT_MEDICINE: <briefly name what you see in 2-5 words>
-2. If it IS a medicine strip or prescription, but the text/handwriting is blurry or unreadable, respond ONLY with:
-UNCLEAR
-3. If it IS a readable medicine strip or prescription, respond ONLY in this exact format:
-MEDICINE: <name and strength> | PURPOSE: <simple layman use> | DOSAGE: <visible dosage or 'Confirm with your doctor'> | TIME: <HH:mm>`,
+                  text: `You are a helpful medicine strip, bottle, pouch, and prescription reader for elderly Indian patients. Always describe what object you actually see!
+Choose ONE of these exact response formats:
+
+1. If the photo is NOT a medicine item or prescription (e.g., a cup, book, face, phone):
+NOT_MEDICINE: <what you see in 2-5 words>
+
+2. If it IS a medicine item (strip, box, pouch, fungal powder bottle, ointment tube, syrup, prescription), AND you can read the full medicine name clearly:
+MEDICINE: <name and strength> | PURPOSE: <simple layman use> | DOSAGE: <visible dosage or 'Confirm with your doctor'> | TIME: <HH:mm>
+
+3. If it IS a medicine item, and you can read ONLY PART of the text / half-spelling or recognize the packaging/brand:
+PARTIAL_MEDICINE: <what medicine object you see, e.g. 'a green fungal powder bottle'> | PARTIAL_TEXT: <exact half-letters/words visible> | POSSIBLE_MATCH: <what medicine or category you think it might be>
+
+4. If it IS a medicine item (strip, box, pouch, bottle), but NO text is readable at all:
+NO_TEXT_MEDICINE: <what medicine object you see, e.g. 'a silver tablet strip' or 'a medicine pouch'>`,
                 },
               ],
             },
@@ -296,7 +358,7 @@ MEDICINE: <name and strength> | PURPOSE: <simple layman use> | DOSAGE: <visible 
                   {
                     role: 'user',
                     parts: [
-                      { text: 'Read this medicine strip or prescription.' },
+                      { text: 'Describe what you see and read any medicine text or partial spelling.' },
                       { inlineData },
                     ],
                   },
