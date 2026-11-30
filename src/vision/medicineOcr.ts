@@ -140,6 +140,30 @@ async function imageSourceToInlineData(
 
 function parseGeminiLiveTranscript(transcript: string): MedicineScanResult {
   const clean = transcript.replace(/\s+/g, ' ').trim();
+
+  // Case 1: Image is clear, but NOT a medicine strip or prescription
+  const notMedMatch = clean.match(/NOT_MEDICINE:\s*([^|\n]+)/i);
+  if (notMedMatch) {
+    const seenObject = notMedMatch[1].trim();
+    const spoken = enforceShortSpokenSentences(
+      `I can see ${seenObject}, not a medicine or prescription. I can only read and explain medicines. Please show a medicine strip or prescription.`
+    );
+    return {
+      id: `scan-${Date.now()}`,
+      timestamp: Date.now(),
+      legible: false,
+      medicineName: 'Not a Medicine or Prescription',
+      purpose: `Detected: ${seenObject}`,
+      dosageInstruction:
+        'I can only read and share guidance about medicines or prescriptions. Please point the camera at a medicine strip.',
+      rawOcrText: clean,
+      confidence: 90,
+      spokenSummary: spoken,
+      ocrSource: 'gemini-live-vision',
+    };
+  }
+
+  // Case 2: It IS a medicine/prescription, but blurry or illegible
   if (!clean || /\b(unclear|illegible|blurry|cannot read|can't read)\b/i.test(clean)) {
     return {
       id: `scan-${Date.now()}`,
@@ -228,8 +252,11 @@ function runGeminiLiveVision(
               parts: [
                 {
                   text: `You are a medicine strip and prescription reader for elderly Indian patients.
-If the image is blurry, cropped, or handwriting is unclear, say ONLY: "UNCLEAR"
-Otherwise, respond in this exact concise format:
+1. If the photo is NOT a medicine strip, bottle, or prescription (e.g. a person, cup, book, wall, phone), respond ONLY with:
+NOT_MEDICINE: <briefly name what you see in 2-5 words>
+2. If it IS a medicine strip or prescription, but the text/handwriting is blurry or unreadable, respond ONLY with:
+UNCLEAR
+3. If it IS a readable medicine strip or prescription, respond ONLY in this exact format:
 MEDICINE: <name and strength> | PURPOSE: <simple layman use> | DOSAGE: <visible dosage or 'Confirm with your doctor'> | TIME: <HH:mm>`,
                 },
               ],
