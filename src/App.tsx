@@ -3,11 +3,13 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Globe,
   HeartPulse,
   Mic,
   PhoneCall,
   Settings,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
@@ -66,6 +68,9 @@ export function App() {
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const [greeted, setGreeted] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const activeLangLabel =
+    LANGUAGES.find((l) => l.code === snap.language)?.label || 'Hinglish';
 
   const refreshData = async () => {
     const [rems, logs] = await Promise.all([getReminders(), getCaregiverLogs()]);
@@ -217,6 +222,15 @@ export function App() {
             </nav>
 
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen(true)}
+                aria-label="Choose Language"
+                className="flex h-10 items-center gap-1.5 rounded-xl border border-[#CBE0E2] bg-[#E6F4F5] px-2.5 text-xs font-extrabold text-[#0B6E75] hover:bg-[#D5ECEE]"
+              >
+                <Globe className="h-4 w-4" />
+                <span>{activeLangLabel}</span>
+              </button>
               <a
                 href="tel:108"
                 aria-label="Emergency 108"
@@ -238,27 +252,6 @@ export function App() {
                 <Settings className="h-5 w-5" />
               </button>
             </div>
-          </div>
-
-          {/* Language Switcher Strip */}
-          <div className="mt-2.5 flex gap-1.5 overflow-x-auto pb-0.5">
-            {LANGUAGES.map((l) => {
-              const active = snap.language === l.code;
-              return (
-                <button
-                  key={l.code}
-                  type="button"
-                  onClick={() => handleLanguageChange(l.code)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
-                    active
-                      ? 'bg-[#0B6E75] text-white'
-                      : 'bg-[#EDF4F5] text-[#355558] hover:bg-[#DCEBEC]'
-                  }`}
-                >
-                  {l.label}
-                </button>
-              );
-            })}
           </div>
         </header>
 
@@ -677,6 +670,75 @@ export function App() {
             Reminders
           </button>
         </nav>
+
+        {/* Slide-over Language Selector Menu */}
+        <div
+          className={`fixed inset-0 z-50 transition-opacity duration-200 ${
+            langMenuOpen
+              ? 'pointer-events-auto opacity-100'
+              : 'pointer-events-none opacity-0'
+          }`}
+          aria-hidden={!langMenuOpen}
+        >
+          <div
+            className="absolute inset-0 bg-[#0F2426]/45 backdrop-blur-[1px]"
+            onClick={() => setLangMenuOpen(false)}
+          />
+          <aside
+            role="dialog"
+            aria-label="Select Language"
+            className={`absolute right-0 top-0 flex h-full w-full max-w-[340px] flex-col bg-white p-5 shadow-2xl transition-transform duration-300 ease-out ${
+              langMenuOpen ? 'translate-x-0' : 'translate-x-full'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-[#E2EEF0] pb-4">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-[#0B6E75]" />
+                <h2 className="text-lg font-extrabold text-[#0F2426]">
+                  Choose Language
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLangMenuOpen(false)}
+                aria-label="Close language menu"
+                className="rounded-full bg-[#EDF4F5] p-2 text-[#0F2426]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-xs font-semibold text-[#4A6B6E]">
+              Awaaz Health understands natural code-switching across Indian languages.
+            </p>
+
+            <div className="mt-4 flex-1 space-y-2.5 overflow-y-auto">
+              {LANGUAGES.map((l) => {
+                const active = snap.language === l.code;
+                return (
+                  <button
+                    key={l.code}
+                    type="button"
+                    onClick={() => {
+                      handleLanguageChange(l.code);
+                      setLangMenuOpen(false);
+                    }}
+                    className={`flex min-h-[56px] w-full items-center justify-between rounded-2xl border-2 px-4 py-3 text-left transition-colors ${
+                      active
+                        ? 'border-[#0B6E75] bg-[#E6F4F5] text-[#0B6E75]'
+                        : 'border-[#E2EEF0] bg-[#F4F9FA] text-[#0F2426] hover:border-[#0B6E75]/40'
+                    }`}
+                  >
+                    <span className="text-base font-extrabold">{l.label}</span>
+                    {active && (
+                      <CheckCircle2 className="h-5 w-5 text-[#0B6E75]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );
